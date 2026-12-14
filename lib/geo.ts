@@ -1,0 +1,27 @@
+// 位置の計算。地図・リスト・災害モードで共通に使う
+export type LatLng = { lat: number; lng: number };
+
+const EARTH_RADIUS_M = 6_371_000;
+const WALK_M_PER_MIN = 80; // 不動産の表示で使われる「徒歩1分＝80m」
+
+const toRad = (deg: number) => (deg * Math.PI) / 180;
+
+// 2点の直線距離（メートル）。ハーバーサインの公式
+export function distanceMeters(a: LatLng, b: LatLng): number {
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(h));
+}
+
+// 直線距離から出すので、実際の道のりより短くなる
+export function walkMinutes(meters: number): number {
+  return Math.max(1, Math.round(meters / WALK_M_PER_MIN));
+}
+
+export function formatDistance(meters: number): string {
+  const rounded = Math.round(meters / 10) * 10;
+  return rounded < 1000 ? `${rounded}m` : `${(meters / 1000).toFixed(1)}km`;
+}
