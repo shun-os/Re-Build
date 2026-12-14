@@ -40,3 +40,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# VS Code のワークスペース（個人の設定）
+*.code-workspace
+
+# VS Code 拡張機能が作るファイル
+.github/modernize/
