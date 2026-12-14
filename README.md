@@ -31,7 +31,7 @@ npm run dev                   # http://localhost:3000
 - APIキーは `.env.local` に書き、Gitやチャットに貼らない
 - AIで作ったコードも、自分で説明できるものだけマージする
 
-詳しいルールはチームの「防災ハッカソン 開発の共通ルール」ドキュメントを見てください。
+詳しいルールは [docs/rules.md](docs/rules.md)、企画は [docs/plan.md](docs/plan.md) を見てください。デモと資料は https://shun-os.github.io/Re-Build/ でも見られます。
 
 ## データの出典
 
