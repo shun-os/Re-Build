@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>避難所チェックインゲーム 試作</title>
+<meta name="claude:search" content="避難所をめぐってチェックインし、スタンプを集めながら避難所の使いやすさを一言報告するゲームの試作です。簡易地図で現在地を動かし、近くの避難所、報告の自動整理、災害モードでの避難先候補を試せます。緑の避難所サインを思わせる配色の、スマホアプリ風の画面です。防災アプリ、位置情報ゲームのプロトタイプ。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f8f5,#0e1512);--card:light-dark(#ffffff,#16201b);--ink:light-dark(#15201a,#e9f1ec);--mute:light-dark(#5b6b62,#9db0a5);--line:light-dark(#dfe5e0,#26332c);--g:light-dark(#0a7a4b,#2fbf7f);--gs:light-dark(#e3f3ea,#143326);--red:light-dark(#d93a22,#ff6b4f);--rs:light-dark(#fde9e4,#3a1712);--map:light-dark(#eef2ec,#121b16);--park:light-dark(#d5ead9,#1a3324);--yam:light-dark(#9acd32,#6c9a24);--chuo:light-dark(#f08a24,#b86a1d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px}
+button:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.small{font-size:13px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--g);color:#fff;padding:14px 16px}
+header .in{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:clamp(24px,4vw,34px);font-weight:900;color:#fff}
+header p{margin:2px 0 0;font-size:14px;opacity:.9}
+.modes{display:flex;gap:6px;background:rgba(0,0,0,.18);padding:4px;border-radius:14px}
+.modes button{border:0;background:transparent;color:#fff;font-weight:700}
+.modes button[aria-pressed=true]{background:#fff;color:var(--g)}
+.modes button.dz[aria-pressed=true]{background:var(--red);color:#fff}
+body.dis header{background:var(--red)}
+</style>
+<header><div class="in">
+  <div><h1>ひなんぽ（仮）</h1><p>避難所をめぐってスタンプを集める。集めた情報が、もしものときの道しるべになる。</p></div>
+  <div class="modes" role="group" aria-label="モード">
+    <button id="mPeace" aria-pressed="true">平時：ゲーム</button>
+    <button id="mDis" class="dz" aria-pressed="false">災害モード</button>
+  </div>
+</div></header>
+
+<style>
+.alert{display:none;background:var(--rs);color:var(--ink);border-bottom:2px solid var(--red);padding:12px 16px;font-weight:700;font-size:17px}
+body.dis .alert{display:block}
+.alert .in{max-width:1240px;margin:auto}
+main{max-width:1240px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+.mapbox{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.maphead{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.stat{font-weight:900;font-size:20px}
+.stat b{color:var(--g);font-size:26px}
+svg#map{display:block;width:100%;height:auto;background:var(--map);touch-action:none;user-select:none}
+.legend{display:flex;flex-wrap:wrap;gap:14px;padding:10px 14px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+</style>
+<div class="alert" role="alert"><div class="in">【デモ】地震が発生しました。混んでいても、危険を感じたら近くの避難所へ迷わず避難してください。</div></div>
+<main>
+<section class="mapbox" aria-label="地図">
+  <div class="maphead">
+    <div class="stat">スタンプ <b id="cnt">0</b> / <span id="tot">0</span></div>
+    <div class="small">地図をタップすると現在地が移動します（デモ用）</div>
+  </div>
+  <svg id="map" viewBox="0 0 1000 760" role="img" aria-label="新宿区周辺の簡易地図と避難所"></svg>
+  <div class="legend">
+    <span><i style="background:var(--g)"></i>指定避難所</span>
+    <span><i style="background:#3d8bd9"></i>広域避難場所</span>
+    <span><i style="background:#f2b705;border:2px solid var(--g)"></i>チェックイン済み</span>
+    <span><i style="background:var(--red)"></i>現在地</span>
+  </div>
+  <p class="small" style="padding:0 14px 12px;margin:0">簡易図（試作）。避難所の位置は国土地理院「指定緊急避難場所・指定避難所データ」をもとに新宿区の一部を抜粋。報告と混み具合はサンプルです。</p>
+</section>
+
+<style>
+aside{display:grid;gap:16px;align-content:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.panel h2{font-size:20px;font-weight:900;margin-bottom:10px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.list button{width:100%;text-align:left;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.list button.on{border-color:var(--g);background:var(--gs)}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--gs);color:var(--g);font-weight:700;white-space:nowrap}
+.tag.x{background:var(--rs);color:var(--red)}
+.tag.u{background:transparent;color:var(--mute);border:1px solid var(--line)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.primary{background:var(--g);color:#fff;border:0;font-weight:700}
+.primary:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+textarea{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:84px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{min-height:36px;font-size:13px;padding:4px 10px;border-radius:99px}
+.ai{background:var(--gs);border-radius:12px;padding:10px 12px;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .3s}
+.toast.show{opacity:1}
+</style>
+<aside>
+  <section class="panel" id="peace">
+    <h2>近くの避難所</h2>
+    <ul class="list" id="near"></ul>
+  </section>
+
+  <section class="panel" id="detail"></section>
+
+  <section class="panel" id="disaster" hidden>
+    <h2>あなたに合う避難先</h2>
+    <label class="small" for="dtype">災害の種類</label>
+    <select id="dtype" style="width:100%;font:inherit;font-size:16px;min-height:44px;border-radius:12px;padding:6px;margin:4px 0 10px;background:var(--bg);color:var(--ink);border:1px solid var(--line)">
+      <option value="quake">地震</option><option value="fire">大規模な火事</option>
+    </select>
+    <div class="small">いっしょに避難する人</div>
+    <div class="chips" id="needs"></div>
+    <ol class="list" id="cands"></ol>
+    <p class="small">電波がなくても表示できるよう、避難所データは端末に保存済み（という想定の試作です）。</p>
+  </section>
+</aside>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+// 新宿区の指定避難所（国土地理院データから学校・地域センター等を抜粋）
+const S=[
+["落合中学校",35.718581,139.700196,"下落合2-24-6"],["落合第四小学校",35.718295,139.700281,"下落合2-9-34"],["落合第一地域センター",35.7187,139.695003,"下落合4-6-7"],["牛込第二中学校",35.704492,139.723075,"喜久井町20"],["成城学校",35.698336,139.722868,"原町3-87"],["早稲田大学戸山キャンパス",35.705379,139.71792,"戸山1-24-1"],["東戸山小学校",35.702256,139.711253,"戸山2-34-2"],["都立戸山高等学校",35.706696,139.710328,"戸山3-19-1"],["西早稲田中学校",35.708022,139.710085,"戸山3-20-2"],["戸塚第二小学校",35.712606,139.705899,"高田馬場1-25-21"],["戸塚第三小学校",35.714877,139.697594,"高田馬場3-18-21"],["都立新宿山吹高等学校",35.706793,139.728195,"山吹町81"],["四谷中学校",35.684117,139.728653,"四谷1-12"],["四谷小学校",35.686714,139.724706,"四谷2-6"],["牛込第三中学校",35.697719,139.73153,"市谷加賀町1-3-1"],["市谷小学校",35.699767,139.728722,"市谷山伏町1-3"],["牛込仲之小学校",35.69583,139.723612,"市谷仲之町4-33"],["若松地域センター",35.698972,139.716515,"若松町12-6"],["余丁町小学校",35.699216,139.715776,"若松町13-1"],["落合第二小学校",35.712772,139.688798,"上落合2-10-23"],["落合第五小学校",35.714669,139.685656,"上落合3-1-6"],["花園小学校",35.689612,139.713537,"新宿1-22-1"],["東京医科大学",35.693734,139.71199,"新宿6-1-1"],["天神小学校",35.695683,139.710047,"新宿6-14-2"],["新宿中学校",35.695537,139.710867,"新宿6-15-22"],["角筈地域センター",35.686216,139.689116,"西新宿4-33-7"],["西新宿小学校",35.686217,139.687879,"西新宿4-35-5"],["西新宿中学校",35.695782,139.694701,"西新宿8-2-44"],["早稲田大学早稲田キャンパス",35.709615,139.719353,"西早稲田1-6-1"],["戸塚第一小学校",35.710982,139.714748,"西早稲田3-10-12"],["落合第三小学校",35.720816,139.682609,"西落合1-12-20"],["落合第二中学校",35.721442,139.684339,"西落合1-6-5"],["榎町地域センター",35.705421,139.726732,"早稲田町85"],["鶴巻小学校",35.70862,139.724994,"早稲田鶴巻町140"],["早稲田小学校",35.703915,139.723395,"早稲田南町25"],["大久保小学校",35.699502,139.705507,"大久保1-1-21"],["大久保地域センター",35.70142,139.70677,"大久保2-12-7"],["四谷第六小学校",35.681384,139.715417,"大京町30"],["牛込箪笥地域センター",35.700557,139.734202,"箪笥町15"],["落合第一小学校",35.719643,139.691383,"中落合2-13-27"],["落合第二地域センター",35.719909,139.683046,"中落合4-17-13"],["都立新宿高等学校",35.689307,139.705277,"内藤町11-4"],["四谷地域センター",35.687579,139.714446,"内藤町87"],["戸山小学校",35.703905,139.701952,"百人町2-1-38"],["西戸山小学校",35.708052,139.69955,"百人町4-2-1"],["新宿西戸山中学校",35.708461,139.701048,"百人町4-3-1"],["都立総合芸術高等学校",35.693589,139.716102,"富久町22-1"],["富久小学校",35.692407,139.716358,"富久町7-24"],["牛込第一中学校",35.70039,139.730474,"北山伏町4-1"],["柏木小学校",35.7005,139.689361,"北新宿2-11-1"],["柏木地域センター",35.698547,139.690218,"北新宿2-3-7"],["淀橋第四小学校",35.704116,139.691505,"北新宿3-17-1"],["愛日小学校",35.699759,139.733989,"北町26"],["津久戸小学校",35.702701,139.742036,"津久戸町2-2"],["江戸川小学校",35.707162,139.736531,"水道町1-28"],["落合第六小学校",35.727352,139.678478,"西落合4-11-21"]
+].map((a,i)=>({id:"s"+i,name:a[0],lat:a[1],lng:a[2],addr:"新宿区"+a[3],kind:"shelter"}));
+// 広域避難場所（地震・大規模な火事）
+const W=[["新宿中央公園・高層ビル群一帯",35.689447,139.689571],["新宿御苑",35.684842,139.711762],["戸山公園一帯",35.705066,139.714415],["早稲田大学早稲田キャンパス一帯",35.709045,139.721121],["おとめ山公園地区一帯",35.718228,139.701719],["落合中央公園一帯",35.713384,139.693306],["哲学堂公園一帯",35.721122,139.675148],["明治神宮外苑地区",35.677574,139.718297],["迎賓館一帯",35.681146,139.728869],["百人町三・四丁目地区",35.706059,139.695969]].map((a,i)=>({id:"w"+i,name:a[0],lat:a[1],lng:a[2],addr:"広域避難場所（地震・大規模な火事）",kind:"wide"}));
+const ALL=[...S,...W];
+const ST=[["新宿",35.6896,139.7006],["新大久保",35.7012,139.7000],["高田馬場",35.7126,139.7038],["目白",35.7212,139.7065],["代々木",35.6830,139.7020],["信濃町",35.6803,139.7203],["四ツ谷",35.6860,139.7302],["市ケ谷",35.6916,139.7353],["飯田橋",35.7020,139.7450]];
+
+// サンプルの報告（デモ用）
+const SEED={"花園小学校":["正門に階段が3段。車いすだとスロープがなくてきつい"],"新宿中学校":["スロープとエレベーターがあって車いすでも入れた。トイレは洋式もある"],"天神小学校":["トイレは和式しかなかった"],"柏木小学校":["犬は入れないと張り紙があった"],"西新宿小学校":["夜は周りが暗くて入口がわかりにくい"],"四谷地域センター":["多目的トイレあり。車いすOKだった。ペットも可と書いてあった"],"大久保小学校":["入口は東門。段差なしで入れた"]};
+
+// 簡易ルールで報告を項目に整理（本番はAdaptionで学習したモデルに置き換える）
+function parse(t){
+  const r={};
+  const neg=/きつ|無理|入れな|通れな|ない|なかった|ダメ|だめ|不可|禁止/;
+  if(/車いす|車椅子|ベビーカー/.test(t)){r["バリアフリー"]=/スロープ(が|も)?あ|エレベーター|入れた|OK|ok|大丈夫/.test(t)&&!/きつ|無理|入れな/.test(t)?"○":(neg.test(t)?"×":"不明")}
+  if(/階段|段差あり|段ある|坂/.test(t))r["段差"]=(t.match(/階段が?(\d+)段/)||[])[1]?"あり（"+t.match(/階段が?(\d+)段/)[1]+"段）":"あり";
+  if(/段差なし|段差がない|フラット/.test(t))r["段差"]="なし";
+  if(/和式/.test(t))r["トイレ"]=/しか|のみ|だけ/.test(t)?"和式のみ":"和式あり";
+  if(/洋式/.test(t))r["トイレ"]="洋式あり";
+  if(/多目的|だれでもトイレ|誰でもトイレ/.test(t))r["トイレ"]="多目的あり";
+  if(/犬|猫|ペット/.test(t))r["ペット"]=neg.test(t)?"不可":(/可|OK|いい|大丈夫/.test(t)?"可":"不明");
+  if(/暗/.test(t))r["夜の明るさ"]="暗い";else if(/明るい/.test(t))r["夜の明るさ"]="明るい";
+  const m=t.match(/(東|西|南|北|正)(門|口)/);if(m)r["入口"]=m[0];
+  return r;
+}
+const bad=v=>/×|不可|和式のみ|暗い|あり（|^あり$/.test(v);
+const good=v=>/○|^可$|多目的|洋式|なし|明るい/.test(v);
+
+// 状態（この端末だけに保存）
+let st={pos:{lat:35.6915,lng:139.7023},stamps:[],reports:{},sel:null,mode:"peace",needs:[]};
+try{const s=JSON.parse(localStorage.getItem("hinanpo1")||"null");if(s)st={...st,...s,sel:null,mode:"peace"}}catch(e){}
+for(const k in SEED){const sh=S.find(x=>x.name===k);if(sh&&!st.reports[sh.id])st.reports[sh.id]=SEED[k].map(t=>({t,r:parse(t),sample:true}))}
+const save=()=>{try{localStorage.setItem("hinanpo1",JSON.stringify({pos:st.pos,stamps:st.stamps,reports:st.reports,needs:st.needs}))}catch(e){}};
+
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const R=6371000,rad=d=>d*Math.PI/180;
+const dist=(a,b)=>{const dl=rad(b.lat-a.lat),dn=rad(b.lng-a.lng);const h=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const fmt=m=>m<1000?Math.round(m/10)*10+"m":(m/1000).toFixed(1)+"km";
+const walk=m=>Math.max(1,Math.round(m/80))+"分";
+
+// 投影
+const B={n:35.7295,s:35.6765,w:139.6735,e:139.7445},VW=1000,VH=760;
+const kx=VW/(B.e-B.w),ky=VH/(B.n-B.s);
+const px=p=>({x:(p.lng-B.w)*kx,y:(B.n-p.lat)*ky});
+const ll=(x,y)=>({lat:B.n-y/ky,lng:B.w+x/kx});
+
+const svg=document.getElementById("map");
+function info(id){const rs=st.reports[id]||[];const m={};rs.forEach(x=>Object.assign(m,x.r));return m}
+function draw(){
+  const line=a=>a.map(n=>{const s=ST.find(x=>x[0]===n);const p=px({lat:s[1],lng:s[2]});return p.x.toFixed(1)+","+p.y.toFixed(1)}).join(" ");
+  const parks=W.filter(w=>/公園|御苑|外苑/.test(w.name)).map(w=>{const p=px(w);return `<circle cx="${p.x}" cy="${p.y}" r="34" fill="var(--park)" />`}).join("");
+  const stn=ST.map(s=>{const p=px({lat:s[1],lng:s[2]});return `<g><rect x="${p.x-6}" y="${p.y-6}" width="12" height="12" rx="3" fill="var(--card)" stroke="var(--ink)" stroke-width="2"/><text x="${p.x+10}" y="${p.y-8}" font-size="17" font-weight="700" fill="var(--mute)">${esc(s[0])}駅</text></g>`}).join("");
+  const me=px(st.pos);
+  const cand=st.mode==="dis"?ranked().slice(0,2).map(c=>c.s.id):[];
+  const pts=ALL.map(s=>{const p=px(s),on=st.stamps.includes(s.id),sel=st.sel===s.id,ci=cand.indexOf(s.id);
+    const fill=s.kind==="wide"?"#3d8bd9":"var(--g)";
+    const r=sel?13:(s.kind==="wide"?10:8);
+    return `<g data-id="${s.id}" style="cursor:pointer">${ci>=0?`<circle cx="${p.x}" cy="${p.y}" r="24" fill="none" stroke="var(--red)" stroke-width="4"/><text x="${p.x+18}" y="${p.y+28}" font-size="20" font-weight="900" fill="var(--red)">第${ci+1}候補</text>`:""}<circle cx="${p.x}" cy="${p.y}" r="${r+10}" fill="transparent"/><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${on?"#f2b705":fill}" stroke="${on?"var(--g)":"var(--card)"}" stroke-width="${on?4:2}"/>${sel?`<text x="${p.x}" y="${p.y-20}" text-anchor="middle" font-size="18" font-weight="900" fill="var(--ink)" paint-order="stroke" stroke="var(--card)" stroke-width="5">${esc(s.name)}</text>`:""}</g>`}).join("");
+  const tgt=st.mode==="dis"&&cand[0]?px(ALL.find(s=>s.id===cand[0])):null;
+  svg.innerHTML=`${parks}
+  <polyline points="${line(["代々木","新宿","新大久保","高田馬場","目白"])}" fill="none" stroke="var(--yam)" stroke-width="7" stroke-linecap="round"/>
+  <polyline points="${line(["新宿","代々木","信濃町","四ツ谷","市ケ谷","飯田橋"])}" fill="none" stroke="var(--chuo)" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 0"/>
+  ${stn}
+  ${tgt?`<line x1="${me.x}" y1="${me.y}" x2="${tgt.x}" y2="${tgt.y}" stroke="var(--red)" stroke-width="4" stroke-dasharray="10 8"/>`:""}
+  ${pts}
+  <g><circle cx="${me.x}" cy="${me.y}" r="26" fill="var(--red)" opacity=".18"/><circle cx="${me.x}" cy="${me.y}" r="11" fill="var(--red)" stroke="#fff" stroke-width="3"/></g>`;
+  document.getElementById("cnt").textContent=st.stamps.length;
+  document.getElementById("tot").textContent=S.length;
+}
+
+function nearby(){return ALL.map(s=>({s,d:dist(st.pos,s)})).sort((a,b)=>a.d-b.d)}
+function list(){
+  document.getElementById("near").innerHTML=nearby().slice(0,6).map(({s,d})=>`<li><button data-id="${s.id}" class="${st.sel===s.id?"on":""}"><span><b>${esc(s.name)}</b><br><span class="small">${fmt(d)}・徒歩${walk(d)}</span></span>${st.stamps.includes(s.id)?'<span class="tag">スタンプ済</span>':(s.kind==="wide"?'<span class="tag u">広域</span>':"")}</button></li>`).join("");
+}
+function tagHTML(m){const k=Object.keys(m);if(!k.length)return '<span class="tag u">まだ報告がありません</span>';return k.map(x=>`<span class="tag ${bad(m[x])?"x":good(m[x])?"":"u"}">${esc(x)}：${esc(m[x])}</span>`).join("")}
+
+function detail(){
+  const el=document.getElementById("detail");
+  if(st.mode==="dis"){el.hidden=true;return}
+  el.hidden=false;
+  const s=ALL.find(x=>x.id===st.sel);
+  if(!s){el.innerHTML='<h2>避難所を選んでください</h2><p class="small">地図の点か、近くの避難所のリストから選びます。避難所に着いたらチェックインしてスタンプをもらいましょう。移動中は画面を見なくて大丈夫です。</p>';return}
+  const d=dist(st.pos,s),near=d<=200,done=st.stamps.includes(s.id),rs=st.reports[s.id]||[];
+  el.innerHTML=`<h2>${esc(s.name)}</h2><div class="small">${esc(s.addr)}・ここから${fmt(d)}（徒歩${walk(d)}）</div>
+  <div class="tags">${tagHTML(info(s.id))}</div>
+  ${rs.length?`<details><summary class="small">報告 ${rs.length}件を見る</summary><ul class="small">${rs.map(x=>`<li>${esc(x.t)}${x.sample?"（サンプル）":""}</li>`).join("")}</ul></details>`:""}
+  <div class="row">
+    <button class="primary" id="ci" ${near&&!done?"":"disabled"}>${done?"チェックイン済み":"チェックイン"}</button>
+    ${!near?'<button id="go">ここまで歩いた（デモ）</button>':""}
+  </div>
+  ${near?`<div style="margin-top:14px"><label for="rep"><b>気づいたことを一言報告</b></label>
+  <div class="chips">${["入口に階段が3段あって車いすはきつい","トイレは和式しかなかった","犬は入れないと張り紙があった","夜は周りが暗い","スロープがあって車いすでも入れた"].map(t=>`<button data-ex="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+  <textarea id="rep" placeholder="例：入口は東門。段差なしで入れた"></textarea>
+  <div class="row"><button class="primary" id="send">報告する</button></div>
+  <div class="ai" id="ai" hidden></div></div>`:'<p class="small">避難所から200m以内に近づくと、チェックインと報告ができます。</p>'}`;
+}
+
+function ranked(){
+  const type=document.getElementById("dtype").value,n=st.needs;
+  return ALL.filter(s=>type==="fire"?true:true).map(s=>{
+    const d=dist(st.pos,s),m=info(s.id);let score=d;const why=[`距離 ${fmt(d)}（徒歩${walk(d)}）`];
+    if(type==="fire"&&s.kind==="wide"){score-=400;why.push("大規模な火事に対応した広域避難場所")}
+    if(type==="quake"&&s.kind==="wide"){score+=150;why.push("広域避難場所（屋外）")}
+    if(n.includes("wc")){const v=m["バリアフリー"];if(v==="○"){score-=300;why.push("車いす：入れたという報告あり")}else if(v==="×"){score+=2000;why.push("車いす：入りにくいという報告あり")}else why.push("車いす：まだ報告なし")}
+    if(n.includes("pet")){const v=m["ペット"];if(v==="可"){score-=250;why.push("ペット：可の報告あり")}else if(v==="不可"){score+=1500;why.push("ペット：不可の報告あり")}else why.push("ペット：まだ報告なし")}
+    if(n.includes("old")){const v=m["トイレ"];if(v&&/洋式|多目的/.test(v)){score-=200;why.push("トイレ："+v)}else if(v==="和式のみ"){score+=600;why.push("トイレ：和式のみの報告あり")}}
+    return {s,d,score,why}}).sort((a,b)=>a.score-b.score);
+}
+function dis(){
+  document.getElementById("needs").innerHTML=[["wc","車いす"],["pet","ペット"],["old","高齢者"]].map(([k,l])=>`<button data-need="${k}" aria-pressed="${st.needs.includes(k)}" style="${st.needs.includes(k)?"background:var(--red);color:#fff;border-color:var(--red)":""}">${l}</button>`).join("");
+  document.getElementById("cands").innerHTML=ranked().slice(0,2).map((c,i)=>`<li class="panel" style="padding:12px;border-color:${i?"var(--line)":"var(--red)"}"><div style="font-size:14px;font-weight:700;color:var(--red)">第${i+1}候補</div><div style="font-size:22px;font-weight:900">${esc(c.s.name)}</div><ul class="small" style="margin:6px 0 0;padding-left:18px">${c.why.map(w=>`<li>${esc(w)}</li>`).join("")}</ul></li>`).join("");
+}
+
+function render(){
+  const D=st.mode==="dis";document.body.classList.toggle("dis",D);
+  document.getElementById("mPeace").setAttribute("aria-pressed",!D);document.getElementById("mDis").setAttribute("aria-pressed",D);
+  document.getElementById("peace").hidden=D;document.getElementById("disaster").hidden=!D;
+  draw();list();detail();if(D)dis();
+}
+let tt;const toast=m=>{const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("show"),2200)};
+
+// 地図の操作：点を選ぶ／タップで現在地を移動
+svg.addEventListener("click",e=>{
+  const g=e.target.closest("g[data-id]");
+  if(g){st.sel=g.dataset.id;render();return}
+  const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(svg.getScreenCTM().inverse());
+  st.pos=ll(p.x,p.y);save();render();
+});
+document.getElementById("near").addEventListener("click",e=>{const b=e.target.closest("button[data-id]");if(b){st.sel=b.dataset.id;render()}});
+document.getElementById("detail").addEventListener("click",e=>{
+  const s=ALL.find(x=>x.id===st.sel);if(!s)return;
+  if(e.target.id==="go"){st.pos={lat:s.lat-0.0006,lng:s.lng+0.0004};save();render();toast("避難所に着きました");return}
+  if(e.target.id==="ci"){st.stamps.push(s.id);save();render();toast("スタンプゲット！ "+s.name);return}
+  if(e.target.dataset.ex){document.getElementById("rep").value=e.target.dataset.ex;return}
+  if(e.target.id==="send"){
+    const t=document.getElementById("rep").value.trim();if(!t){toast("ひとことを入力してください");return}
+    const r=parse(t);(st.reports[s.id]=st.reports[s.id]||[]).push({t,r});save();
+    render();const ai=document.getElementById("ai");
+    if(ai){ai.hidden=false;ai.innerHTML=`<b>AIが整理しました</b><div class="tags">${Object.keys(r).length?tagHTML(r):'<span class="tag u">項目は見つかりませんでした（報告はそのまま保存）</span>'}</div><div class="small">試作は簡易ルールです。本番はAdaptionで学習したモデルに置き換えます。</div>`}
+    toast("報告ありがとう！");
+  }
+});
+document.getElementById("mPeace").addEventListener("click",()=>{st.mode="peace";render()});
+document.getElementById("mDis").addEventListener("click",()=>{st.mode="dis";st.sel=null;render()});
+document.getElementById("dtype").addEventListener("change",render);
+document.getElementById("needs").addEventListener("click",e=>{const b=e.target.closest("button[data-need]");if(!b)return;const k=b.dataset.need;st.needs=st.needs.includes(k)?st.needs.filter(x=>x!==k):[...st.needs,k];save();render()});
+render();
+}
+</script>
+</body>
+</html>
