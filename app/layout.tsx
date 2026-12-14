@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ひなんぽ（仮）",
+  title: "SafeLink",
   description: "避難所をめぐってスタンプを集め、集めた情報が災害時の道しるべになるアプリ",
 };
 
