@@ -1,13 +1,59 @@
 "use client";
-// 避難所を地図に出す部品。Leaflet は画面（ブラウザ）でしか動かないので、
+// 避難所と現在地を地図に出す部品。Leaflet は画面（ブラウザ）でしか動かないので、
 // "use client" をつけ、読み込み側（ShelterMapLoader）でサーバー側の描画を止めている
 import "leaflet/dist/leaflet.css";
-import { CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
+import { useEffect, useState } from "react";
+import {
+  Circle,
+  CircleMarker,
+  MapContainer,
+  Popup,
+  TileLayer,
+  useMap,
+  useMapEvents,
+} from "react-leaflet";
 import type { LatLngBoundsExpression } from "leaflet";
 import { KIND_STYLE } from "./kindStyle";
+import type { LatLng } from "@/lib/geo";
 import type { Shelter } from "@/lib/shelters";
 
+// 現在地。state（画面の中の記憶）にだけ持つ。サーバーへの送信や、端末への保存はしない
+type Position = LatLng & { accuracy?: number; source: "gps" | "demo"; label?: string };
+
+// 仮の現在地（デモ用）。新宿駅
+const SHINJUKU_STATION: LatLng = { lat: 35.689592, lng: 139.700413 };
+
+const ERROR_MESSAGES: Record<number, string> = {
+  1: "位置情報の利用が許可されていません。ブラウザの設定で許可してください。",
+  2: "現在地がわかりませんでした。電波のよい場所で、もう一度ためしてください。",
+  3: "現在地の取得に時間がかかっています。もう一度ためしてください。",
+};
+
+// 現在地が決まったら、そこへ地図を動かす
+function FlyTo({ position }: { position: Position | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (position) map.flyTo([position.lat, position.lng], Math.max(map.getZoom(), 15));
+  }, [position, map]);
+  return null;
+}
+
+// デモ用：地図をタップした場所を、現在地にする
+function PickOnClick({ enabled, onPick }: { enabled: boolean; onPick: (p: LatLng) => void }) {
+  useMapEvents({
+    click(e) {
+      if (enabled) onPick({ lat: e.latlng.lat, lng: e.latlng.lng });
+    },
+  });
+  return null;
+}
+
 export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
+  const [position, setPosition] = useState<Position | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [demo, setDemo] = useState(false);
+
   // 全部の避難所が入る範囲にあわせる（座標がずれていても、見切れない）
   const lats = shelters.map((s) => s.lat);
   const lngs = shelters.map((s) => s.lng);
@@ -16,41 +62,144 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
     [Math.max(...lats), Math.max(...lngs)],
   ];
 
+  function locate() {
+    setMessage(null);
+    if (!("geolocation" in navigator)) {
+      setMessage("この端末では、現在地を使えません。");
+      return;
+    }
+    setLoading(true);
+    // 1回だけ取る（追いかけ続けない）。電池を使いすぎないため
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLoading(false);
+        setPosition({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+          source: "gps",
+        });
+      },
+      (err) => {
+        setLoading(false);
+        setMessage(ERROR_MESSAGES[err.code] ?? "現在地を取得できませんでした。");
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
+    );
+  }
+
+  function pickShinjukuStation() {
+    setMessage(null);
+    setPosition({ ...SHINJUKU_STATION, source: "demo", label: "新宿駅" });
+  }
+
+  const buttonClass =
+    "min-h-12 rounded-lg border border-gray-400 px-4 py-2 text-lg font-bold disabled:opacity-50";
+
   return (
-    <MapContainer
-      bounds={bounds}
-      boundsOptions={{ padding: [20, 20] }}
-      className="h-[60vh] w-full rounded-lg border border-gray-300"
-      aria-label="新宿区周辺の避難所の地図"
-    >
-      <TileLayer
-        url="https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"
-        attribution='<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>（淡色地図）'
-        maxZoom={18}
-      />
-      {shelters.map((s) => {
-        const style = KIND_STYLE[s.kind];
-        return (
-          <CircleMarker
-            key={s.id}
-            center={[s.lat, s.lng]}
-            radius={style.radius}
-            pathOptions={{ color: "#ffffff", weight: 2, fillColor: style.color, fillOpacity: 0.9 }}
-          >
-            <Popup>
-              <strong>{s.name}</strong>
-              <br />
-              {style.label}
-              {s.address && (
-                <>
-                  <br />
-                  {s.address}
-                </>
-              )}
-            </Popup>
-          </CircleMarker>
-        );
-      })}
-    </MapContainer>
+    <div>
+      <div className="mb-2 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={locate} disabled={loading} className={buttonClass}>
+          {loading ? "現在地をさがしています…" : "現在地を表示"}
+        </button>
+        <button type="button" onClick={pickShinjukuStation} className={buttonClass}>
+          仮の現在地（新宿駅）
+        </button>
+        <label className="flex min-h-12 items-center gap-2 text-base">
+          <input
+            type="checkbox"
+            checked={demo}
+            onChange={(e) => setDemo(e.target.checked)}
+            className="size-5"
+          />
+          デモ：地図をタップして現在地を決める
+        </label>
+      </div>
+      <p className="mb-2 text-base" role="status">
+        {message ??
+          (demo
+            ? "地図をタップすると、そこが現在地になります（デモ用）。"
+            : position
+              ? position.source === "gps"
+                ? "青い点が、いまの現在地です。"
+                : `青い点が、仮の現在地（${position.label ?? "デモ"}）です。`
+              : "位置情報は、この端末の中だけで使い、送信も保存もしません。")}
+      </p>
+
+      <MapContainer
+        bounds={bounds}
+        boundsOptions={{ padding: [20, 20] }}
+        className="h-[60vh] w-full rounded-lg border border-gray-300"
+        aria-label="新宿区周辺の避難所の地図"
+      >
+        <TileLayer
+          url="https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"
+          attribution='<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>（淡色地図）'
+          maxZoom={18}
+        />
+        {shelters.map((s) => {
+          const style = KIND_STYLE[s.kind];
+          return (
+            <CircleMarker
+              key={s.id}
+              center={[s.lat, s.lng]}
+              radius={style.radius}
+              pathOptions={{
+                color: "#ffffff",
+                weight: 2,
+                fillColor: style.color,
+                fillOpacity: 0.9,
+              }}
+            >
+              <Popup>
+                <strong>{s.name}</strong>
+                <br />
+                {style.label}
+                {s.address && (
+                  <>
+                    <br />
+                    {s.address}
+                  </>
+                )}
+              </Popup>
+            </CircleMarker>
+          );
+        })}
+        {position && (
+          <>
+            {/* 誤差の範囲（メートル）。GPSのときだけ */}
+            {position.accuracy !== undefined && (
+              <Circle
+                center={[position.lat, position.lng]}
+                radius={position.accuracy}
+                pathOptions={{
+                  color: "#1d4ed8",
+                  weight: 1,
+                  fillColor: "#1d4ed8",
+                  fillOpacity: 0.12,
+                }}
+              />
+            )}
+            <CircleMarker
+              center={[position.lat, position.lng]}
+              radius={9}
+              pathOptions={{ color: "#ffffff", weight: 3, fillColor: "#1d4ed8", fillOpacity: 1 }}
+            >
+              <Popup>
+                {position.source === "gps" ? "現在地" : `仮の現在地（${position.label ?? "デモ"}）`}
+              </Popup>
+            </CircleMarker>
+          </>
+        )}
+        <FlyTo position={position} />
+        <PickOnClick
+          enabled={demo}
+          onPick={(p) => {
+            setMessage(null);
+            setPosition({ ...p, source: "demo" });
+          }}
+        />
+      </MapContainer>
+    </div>
   );
 }
