@@ -14,7 +14,8 @@ import {
 } from "react-leaflet";
 import type { LatLngBoundsExpression } from "leaflet";
 import { KIND_STYLE } from "./kindStyle";
-import type { LatLng } from "@/lib/geo";
+import { formatDistance, walkMinutes, type LatLng } from "@/lib/geo";
+import { nearestShelters } from "@/lib/nearest";
 import type { Shelter } from "@/lib/shelters";
 
 // 現在地。state（画面の中の記憶）にだけ持つ。サーバーへの送信や、端末への保存はしない
@@ -29,8 +30,8 @@ const ERROR_MESSAGES: Record<number, string> = {
   3: "現在地の取得に時間がかかっています。もう一度ためしてください。",
 };
 
-// 現在地が決まったら、そこへ地図を動かす
-function FlyTo({ position }: { position: Position | null }) {
+// 指定した場所へ地図を動かす（現在地が決まったとき、リストで避難所を選んだとき）
+function FlyTo({ position }: { position: LatLng | null }) {
   const map = useMap();
   useEffect(() => {
     if (position) map.flyTo([position.lat, position.lng], Math.max(map.getZoom(), 15));
@@ -53,6 +54,10 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [demo, setDemo] = useState(false);
+  const [focus, setFocus] = useState<LatLng | null>(null);
+
+  // 現在地が決まっているときだけ、近い順に5件。並べかえは端末の中で行う
+  const nearest = position ? nearestShelters(position, shelters, 5) : [];
 
   // 全部の避難所が入る範囲にあわせる（座標がずれていても、見切れない）
   const lats = shelters.map((s) => s.lat);
@@ -192,6 +197,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
           </>
         )}
         <FlyTo position={position} />
+        <FlyTo position={focus} />
         <PickOnClick
           enabled={demo}
           onPick={(p) => {
@@ -200,6 +206,46 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
           }}
         />
       </MapContainer>
+
+      <section className="mt-4" aria-labelledby="nearest-title">
+        <h2 id="nearest-title" className="text-xl font-bold">
+          近い避難先
+        </h2>
+        {nearest.length === 0 ? (
+          <p className="mt-2 text-base">現在地を決めると、近い順に5件を出します。</p>
+        ) : (
+          <>
+            <p className="mt-1 text-base">
+              距離は、まっすぐ測った長さです。実際の道のりは、もっと長くなります。
+            </p>
+            <ol className="mt-2 space-y-3">
+              {nearest.map((s, i) => (
+                <li
+                  key={s.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-gray-300 p-3"
+                >
+                  <div>
+                    <p className="text-lg font-bold">
+                      {i + 1}. {s.name}
+                    </p>
+                    <p className="text-base">
+                      {KIND_STYLE[s.kind].label}・約{formatDistance(s.meters)}（直線）・徒歩
+                      {walkMinutes(s.meters)}分
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFocus({ lat: s.lat, lng: s.lng })}
+                    className={buttonClass}
+                  >
+                    地図で見る
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </section>
     </div>
   );
 }
