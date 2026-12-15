@@ -14,8 +14,11 @@ import {
 } from "react-leaflet";
 import type { LatLngBoundsExpression } from "leaflet";
 import { KIND_STYLE } from "./kindStyle";
+import ShelterPanel from "./ShelterPanel";
 import { formatDistance, walkMinutes, type LatLng } from "@/lib/geo";
+import { loadStore, saveStore, type StoreData, type StoredReport } from "@/lib/localStore";
 import { nearestShelters } from "@/lib/nearest";
+import { parseReport } from "@/lib/parseReport";
 import type { Shelter } from "@/lib/shelters";
 
 // 現在地。state（画面の中の記憶）にだけ持つ。サーバーへの送信や、端末への保存はしない
@@ -49,12 +52,55 @@ function PickOnClick({ enabled, onPick }: { enabled: boolean; onPick: (p: LatLng
   return null;
 }
 
+// 報告のID。crypto.randomUUID は https か localhost でしか使えない（会議でスマホから http で開くと止まる）ので、
+// 使えないときは、時刻と乱数で作る
+function newId(): string {
+  return typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
   const [position, setPosition] = useState<Position | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [demo, setDemo] = useState(false);
   const [focus, setFocus] = useState<LatLng | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // チェックインと報告。この部品は、ブラウザでだけ動くので、最初から localStorage を読める
+  const [store, setStore] = useState<StoreData>(() => loadStore());
+
+  function update(next: StoreData) {
+    setStore(next);
+    saveStore(next);
+  }
+
+  const selected = shelters.find((s) => s.id === selectedId) ?? null;
+  const stampCount = Object.keys(store.checkins).length;
+
+  function checkin(shelterId: string) {
+    if (store.checkins[shelterId]) return; // 同じ避難所は1回だけ（設計書 4.1）
+    update({ ...store, checkins: { ...store.checkins, [shelterId]: new Date().toISOString() } });
+  }
+
+  function addReport(shelterId: string, body: string): StoredReport {
+    const report: StoredReport = {
+      id: newId(),
+      shelterId,
+      body,
+      items: parseReport(body),
+      parser: "rule", // いまは簡易ルール。AI につなぐときに変える
+      isSample: false,
+      createdAt: new Date().toISOString(),
+    };
+    update({ ...store, reports: [...store.reports, report] });
+    return report;
+  }
+
+  function select(shelter: Shelter) {
+    setSelectedId(shelter.id);
+    setFocus({ lat: shelter.lat, lng: shelter.lng });
+  }
 
   // 現在地が決まっているときだけ、近い順に5件。並べかえは端末の中で行う
   const nearest = position ? nearestShelters(position, shelters, 5) : [];
@@ -120,6 +166,23 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
           デモ：地図をタップして現在地を決める
         </label>
       </div>
+      <div className="mb-1 flex flex-wrap items-center gap-3">
+        <p className="text-lg font-bold">
+          スタンプ：{stampCount}個（{shelters.length}か所中）
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm("このデモの、スタンプと報告をすべて消します。よいですか？")) {
+              update({ checkins: {}, reports: [] });
+              setSelectedId(null);
+            }
+          }}
+          className="min-h-12 rounded-lg border border-gray-400 px-3 text-base"
+        >
+          デモのデータを消す
+        </button>
+      </div>
       <p className="mb-2 text-base" role="status">
         {message ??
           (demo
@@ -166,6 +229,14 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
                     {s.address}
                   </>
                 )}
+                <br />
+                <button
+                  type="button"
+                  onClick={() => select(s)}
+                  className="mt-1 font-bold text-blue-700 underline"
+                >
+                  チェックイン・報告
+                </button>
               </Popup>
             </CircleMarker>
           );
@@ -207,6 +278,28 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
         />
       </MapContainer>
 
+      {selected && (
+        <ShelterPanel
+          key={selected.id}
+          shelter={selected}
+          position={position}
+          checkedInAt={store.checkins[selected.id]}
+          reports={store.reports.filter((r) => r.shelterId === selected.id)}
+          onCheckin={() => checkin(selected.id)}
+          onReport={(body) => addReport(selected.id, body)}
+          onMoveHere={() => {
+            setMessage(null);
+            setPosition({
+              lat: selected.lat,
+              lng: selected.lng,
+              source: "demo",
+              label: selected.name,
+            });
+          }}
+          onClose={() => setSelectedId(null)}
+        />
+      )}
+
       <section className="mt-4" aria-labelledby="nearest-title">
         <h2 id="nearest-title" className="text-xl font-bold">
           近い避難先
@@ -233,13 +326,18 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
                       {walkMinutes(s.meters)}分
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setFocus({ lat: s.lat, lng: s.lng })}
-                    className={buttonClass}
-                  >
-                    地図で見る
-                  </button>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFocus({ lat: s.lat, lng: s.lng })}
+                      className={buttonClass}
+                    >
+                      地図で見る
+                    </button>
+                    <button type="button" onClick={() => select(s)} className={buttonClass}>
+                      チェックイン・報告
+                    </button>
+                  </div>
                 </li>
               ))}
             </ol>
