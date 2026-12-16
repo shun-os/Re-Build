@@ -5,7 +5,7 @@ import { directionLabel, formatDistance, walkMinutes, type LatLng } from "@/lib/
 import { nearestShelters } from "@/lib/nearest";
 import { REGIONS, type Region, type RegionId } from "@/lib/regions";
 import type { Shelter } from "@/lib/shelters";
-import { CoinIcon, primaryButton, Sheet, subButton } from "./ui";
+import { CoinIcon, Sheet, subButton } from "./ui";
 
 type Common = {
   shelters: Shelter[];
@@ -110,58 +110,6 @@ export function CoinSheet(c: Common) {
   );
 }
 
-type WalkProps = Common & {
-  hasReport: boolean;
-  hasConditions: boolean;
-  onGoal: (s: Shelter) => void;
-};
-
-export function WalkSheet(c: WalkProps) {
-  // 今日の目的地：まだ刻印していない、いちばん近い避難所
-  const rest = c.shelters.filter((s) => !c.checkins[s.id]);
-  const target = c.position ? nearestShelters(c.position, rest, 1)[0] : undefined;
-  const areas = new Set(Object.keys(c.checkins).map((id) => c.regions[id]?.id)).size;
-  const missions = [
-    { label: "避難所でご当地コインを刻印する", done: Object.keys(c.checkins).length > 0 },
-    { label: "気づいた使いやすさをひとこと報告する", done: c.hasReport },
-    { label: "2つのエリアのコインを集める", done: areas >= 2 },
-    { label: "わたしの備え（車いす等）を確認する", done: c.hasConditions },
-  ];
-  return (
-    <Sheet title="今日のまち歩き" onClose={c.onClose}>
-      {target && c.position ? (
-        <div className="space-y-2 rounded-2xl border-2 border-[#db2777] bg-[#fdf2f8] p-4">
-          <p className="font-bold text-[#831843]">
-            {directionLabel(c.position, target)}へ 徒歩約{walkMinutes(target.meters)}分（
-            {formatDistance(target.meters)}）
-          </p>
-          <div className="flex items-center gap-3">
-            <CoinIcon region={c.regions[target.id].id} minted={false} size={72} />
-            <p className="text-xl font-black">{target.name}</p>
-          </div>
-          <button type="button" className={primaryButton} onClick={() => c.onGoal(target)}>
-            ここを目指してマップへ
-          </button>
-        </div>
-      ) : (
-        <p className="text-lg">右下の丸いボタンで現在地を決めると、今日の目的地が出ます。</p>
-      )}
-      <h3 className="text-base font-black text-(--ink-secondary)">事前防災チャレンジ</h3>
-      <ul className="space-y-2">
-        {missions.map((m) => (
-          <li
-            key={m.label}
-            className="rounded-2xl border border-(--border-subtle) bg-(--surface-base) p-3 text-base font-bold"
-          >
-            {m.done ? "✔ " : "○ "}
-            {m.label}
-          </li>
-        ))}
-      </ul>
-    </Sheet>
-  );
-}
-
 type SettingsProps = {
   conditions: Condition[];
   tapMode: boolean;
@@ -171,6 +119,7 @@ type SettingsProps = {
   onStation: () => void;
   onGps: () => void;
   onReset: () => void;
+  onTitle: () => void;
   onClose: () => void;
 };
 
@@ -227,6 +176,9 @@ export function SettingsSheet(p: SettingsProps) {
         />
         地図をタップして現在地を決める
       </label>
+      <button type="button" className={subButton} onClick={p.onTitle}>
+        タイトル画面をもう一度見る
+      </button>
       <button type="button" className={`${subButton} text-[#c8281d]`} onClick={p.onReset}>
         コイン・報告データを初期化する
       </button>
