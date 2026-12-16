@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 80 80" fill="none">
+  <!-- 西新宿・北新宿：都庁ツインタワーコイン（刻印前・素押し） -->
+  <circle cx="40" cy="40" r="37" fill="#9fb1a7"/>
+  <circle cx="40" cy="40" r="33.5" fill="#e9efec"/>
+  <circle cx="40" cy="40" r="30" fill="none" stroke="#c4d1ca" stroke-width="1.8" stroke-dasharray="3.5 2.8"/>
+  <circle cx="40" cy="11.5" r="1.5" fill="#9fb1a7" opacity="0.65"/>
+  <circle cx="40" cy="68.5" r="1.5" fill="#9fb1a7" opacity="0.65"/>
+  <path d="M20 26a5 5 0 0 1 9-1.5 4 4 0 0 1 3 6.5H19a4 4 0 0 1 1-5z" fill="#b2c2b9" opacity="0.65"/>
+  <rect x="29" y="21" width="7" height="14" rx="1" fill="#82978c"/>
+  <rect x="44" y="21" width="7" height="14" rx="1" fill="#82978c"/>
+  <rect x="27" y="34" width="26" height="23" fill="#82978c"/>
+  <g fill="#f4f7f5" opacity="0.9">
+  <rect x="31" y="24" width="2.2" height="3"/><rect x="46.8" y="24" width="2.2" height="3"/>
+  <rect x="30" y="38" width="3" height="3"/><rect x="35.5" y="38" width="3" height="3"/><rect x="41.5" y="38" width="3" height="3"/><rect x="47" y="38" width="3" height="3"/>
+  <rect x="30" y="44" width="3" height="3"/><rect x="35.5" y="44" width="3" height="3"/><rect x="41.5" y="44" width="3" height="3"/><rect x="47" y="44" width="3" height="3"/>
+  <rect x="30" y="50" width="3" height="3"/><rect x="35.5" y="50" width="3" height="3"/><rect x="41.5" y="50" width="3" height="3"/><rect x="47" y="50" width="3" height="3"/>
+  </g>
+  <line x1="21" y1="57" x2="59" y2="57" stroke="#82978c" stroke-width="2.6" stroke-linecap="round"/>
+</svg>

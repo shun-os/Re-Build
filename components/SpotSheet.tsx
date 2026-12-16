@@ -1,0 +1,189 @@
+"use client";
+// 避難所のシート：コインの刻印 → 一言報告 → 整理した結果（Figma の「目的地到着01〜03」）
+import { useState } from "react";
+import { checkinStatus, CHECKIN_RADIUS_M } from "@/lib/checkin";
+import { directionLabel, formatDistance, walkMinutes, type LatLng } from "@/lib/geo";
+import type { StoredReport } from "@/lib/localStore";
+import type { Region } from "@/lib/regions";
+import type { Shelter } from "@/lib/shelters";
+import { ITEM_KEYS, summarize } from "@/lib/summary";
+import { KIND_STYLE } from "./kindStyle";
+import { CoinIcon, primaryButton, Sheet, subButton } from "./ui";
+
+type Props = {
+  shelter: Shelter;
+  region: Region;
+  position: LatLng | null;
+  mintedAt: string | undefined;
+  reports: StoredReport[]; // この避難所の報告だけ
+  onMint: () => void;
+  onReport: (body: string) => StoredReport;
+  onSetGoal: () => void;
+  onMoveHere: () => void;
+  onClose: () => void;
+};
+
+const MAX_LENGTH = 200;
+const EXAMPLES = [
+  "入口に階段が3段あって車いすはきつい",
+  "スロープがあって車いすでも入れた",
+  "トイレは和式しかなかった",
+  "多目的トイレがあった",
+  "犬は入れないと張り紙があった",
+  "夜は周りが暗い",
+];
+
+export default function SpotSheet(props: Props) {
+  const { shelter, region, position, mintedAt, reports } = props;
+  const [body, setBody] = useState("");
+  const [saved, setSaved] = useState<StoredReport | null>(null);
+  const status = position ? checkinStatus(position, shelter) : null;
+  const summary = summarize(reports);
+  const keys = ITEM_KEYS.filter((k) => summary[k] !== undefined);
+
+  return (
+    <Sheet title={shelter.name} onClose={props.onClose}>
+      <p className="text-base text-(--ink-secondary)">
+        {KIND_STYLE[shelter.kind].label}
+        {shelter.address && `・${shelter.address}`}
+        {position &&
+          status &&
+          status.meters >= 20 &&
+          `・${directionLabel(position, shelter)}へ ${formatDistance(status.meters)}（直線・徒歩約${walkMinutes(status.meters)}分）`}
+      </p>
+
+      <div className="flex flex-col items-center gap-1 text-center">
+        <CoinIcon region={region.id} minted={!!mintedAt} size={140} />
+        <p className="text-lg font-black">{region.coin}</p>
+        <p className="text-base text-(--ink-secondary)" role="status">
+          {mintedAt
+            ? `刻印しました（${new Date(mintedAt).toLocaleDateString("ja-JP")}）`
+            : !status
+              ? "現在地を決めると、刻印できるかを調べます"
+              : status.ok
+                ? "刻印できます"
+                : `あと ${formatDistance(status.meters - CHECKIN_RADIUS_M)} 近づくと刻印できます`}
+        </p>
+      </div>
+
+      {!mintedAt && (
+        <div className="space-y-3">
+          <button
+            type="button"
+            className={primaryButton}
+            disabled={!status?.ok}
+            onClick={props.onMint}
+          >
+            ご当地コインを刻印する
+          </button>
+          <button type="button" className={subButton} onClick={props.onSetGoal}>
+            この避難所を目的地にする
+          </button>
+          <button type="button" className={subButton} onClick={props.onMoveHere}>
+            歩いて近づく（デモ）
+          </button>
+          <p className="text-center text-sm">移動中は画面を見なくてOK。着いたら開いてください。</p>
+        </div>
+      )}
+
+      {mintedAt && (
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!body.trim()) return;
+            setSaved(props.onReport(body.trim()));
+            setBody("");
+          }}
+        >
+          <label htmlFor="report-body" className="block text-lg font-black">
+            気づいたことを一言報告
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {EXAMPLES.map((t) => {
+              // 入力欄に入っている文は「選択中」。もう一度押すと外れる（同じ文が2回入らない）
+              const parts = body.split("。");
+              const picked = parts.includes(t);
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={picked}
+                  onClick={() => {
+                    const next = picked
+                      ? parts.filter((p) => p !== t)
+                      : [...parts.filter(Boolean), t];
+                    setBody(next.join("。").slice(0, MAX_LENGTH));
+                  }}
+                  className={`min-h-11 rounded-full border px-4 text-base font-bold ${
+                    picked
+                      ? "border-(--brand-primary-depth) bg-(--brand-primary-depth) text-white"
+                      : "border-(--border-subtle) bg-(--surface-base)"
+                  }`}
+                >
+                  {/* 色だけに頼らず、印でも分かるようにする */}
+                  {picked && "✓ "}
+                  {t}
+                </button>
+              );
+            })}
+          </div>
+          <textarea
+            id="report-body"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            maxLength={MAX_LENGTH}
+            rows={3}
+            placeholder="例：入口は東門。段差なしで入れた"
+            className="w-full rounded-2xl border-2 border-(--border-subtle) bg-(--surface-base) p-3 text-lg"
+          />
+          {/* いまは簡易ルールで整理する。AIにつなぐまで「AI」とは書かない */}
+          <button type="submit" className={primaryButton} disabled={!body.trim()}>
+            項目に整理する
+          </button>
+          {saved && (
+            <p role="status" className="rounded-2xl bg-(--brand-soft) p-3 text-base font-bold">
+              {Object.keys(saved.items).length === 0
+                ? "受け取りました。項目は見つかりませんでした。"
+                : `整理しました（簡易ルール）：${ITEM_KEYS.filter(
+                    (k) => saved.items[k] !== undefined,
+                  )
+                    .map((k) => `${k}：${saved.items[k]}`)
+                    .join("、")}`}
+            </p>
+          )}
+        </form>
+      )}
+
+      <div>
+        <h3 className="text-lg font-black">集まった情報</h3>
+        {keys.length === 0 ? (
+          <p className="text-base">まだ報告がありません。</p>
+        ) : (
+          <ul className="mt-1 flex flex-wrap gap-2">
+            {keys.map((k) => (
+              <li
+                key={k}
+                className="rounded-full bg-(--surface-elevated) px-3 py-1 text-base font-bold"
+              >
+                {k}：{summary[k]}
+              </li>
+            ))}
+          </ul>
+        )}
+        <ul className="mt-2 list-disc pl-6 text-base">
+          {[...reports]
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            .slice(0, 5)
+            .map((r) => (
+              <li key={r.id}>
+                {r.body}
+                {r.isSample && "（サンプル）"}
+              </li>
+            ))}
+        </ul>
+        <p className="mt-2 text-sm">チェックと報告は、この端末の中にだけ保存します（デモ）。</p>
+      </div>
+    </Sheet>
+  );
+}

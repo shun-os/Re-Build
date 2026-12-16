@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 80 80" fill="none">
+  <!-- 新宿・内藤・富久：新宿御苑の桜コイン（刻印前・素押し） -->
+  <circle cx="40" cy="40" r="37" fill="#9fb1a7"/>
+  <circle cx="40" cy="40" r="33.5" fill="#e9efec"/>
+  <circle cx="40" cy="40" r="30" fill="none" stroke="#c4d1ca" stroke-width="1.8" stroke-dasharray="3.5 2.8"/>
+  <circle cx="40" cy="11.5" r="1.5" fill="#9fb1a7" opacity="0.65"/>
+  <circle cx="40" cy="68.5" r="1.5" fill="#9fb1a7" opacity="0.65"/>
+  <g transform="translate(40 41)">
+  <path d="M0 -3 C-6 -10 -7 -18 -2.5 -21 L0 -18 L2.5 -21 C7 -18 6 -10 0 -3 Z" fill="#82978c" transform="rotate(0)"/>
+  <path d="M0 -3 C-6 -10 -7 -18 -2.5 -21 L0 -18 L2.5 -21 C7 -18 6 -10 0 -3 Z" fill="#82978c" transform="rotate(72)"/>
+  <path d="M0 -3 C-6 -10 -7 -18 -2.5 -21 L0 -18 L2.5 -21 C7 -18 6 -10 0 -3 Z" fill="#82978c" transform="rotate(144)"/>
+  <path d="M0 -3 C-6 -10 -7 -18 -2.5 -21 L0 -18 L2.5 -21 C7 -18 6 -10 0 -3 Z" fill="#82978c" transform="rotate(216)"/>
+  <path d="M0 -3 C-6 -10 -7 -18 -2.5 -21 L0 -18 L2.5 -21 C7 -18 6 -10 0 -3 Z" fill="#82978c" transform="rotate(288)"/>
+  <circle cx="0" cy="0" r="5" fill="#f4f7f5"/>
+  <line x1="0" y1="0" x2="0" y2="-8.5" stroke="#b2c2b9" stroke-width="1.4" stroke-linecap="round" transform="rotate(0)"/>
+  <line x1="0" y1="0" x2="0" y2="-8.5" stroke="#b2c2b9" stroke-width="1.4" stroke-linecap="round" transform="rotate(60)"/>
+  <line x1="0" y1="0" x2="0" y2="-8.5" stroke="#b2c2b9" stroke-width="1.4" stroke-linecap="round" transform="rotate(120)"/>
+  <line x1="0" y1="0" x2="0" y2="-8.5" stroke="#b2c2b9" stroke-width="1.4" stroke-linecap="round" transform="rotate(180)"/>
+  <line x1="0" y1="0" x2="0" y2="-8.5" stroke="#b2c2b9" stroke-width="1.4" stroke-linecap="round" transform="rotate(240)"/>
+  <line x1="0" y1="0" x2="0" y2="-8.5" stroke="#b2c2b9" stroke-width="1.4" stroke-linecap="round" transform="rotate(300)"/>
+  <circle cx="0" cy="0" r="2.2" fill="#82978c"/>
+  </g>
+</svg>
