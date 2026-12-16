@@ -16,9 +16,11 @@ import {
 } from "react-leaflet";
 import type { LatLngBoundsExpression } from "leaflet";
 import EmergencyView from "./EmergencyView";
-import { CoinSheet, NearSheet, SettingsSheet, WalkSheet } from "./HomeSheets";
+import { CoinSheet, NearSheet, SettingsSheet } from "./HomeSheets";
 import OfflineNotice from "./OfflineNotice";
 import SpotSheet from "./SpotSheet";
+import TitleScreen from "./TitleScreen";
+import WalkSheet from "./WalkSheet";
 import { rankShelters, type Condition } from "@/lib/emergency";
 import { directionLabel, distanceMeters, formatDistance, type LatLng } from "@/lib/geo";
 import { loadStore, saveStore, type StoreData, type StoredReport } from "@/lib/localStore";
@@ -28,6 +30,7 @@ import { assignRegions, regionCenter } from "@/lib/regions";
 import { SAMPLE_REPORTS } from "@/lib/sampleReports";
 import type { Shelter } from "@/lib/shelters";
 import { summarize } from "@/lib/summary";
+import { countThisWeek, loadRoutes, saveRoutes } from "@/lib/walk";
 
 // 現在地。state（画面の中の記憶）にだけ持つ。サーバーへの送信や、端末への保存はしない
 type Position = LatLng & { accuracy?: number; source: "gps" | "demo"; label?: string };
@@ -93,6 +96,16 @@ function loadConditions(): Condition[] {
   }
 }
 
+// タイトル画面を見たかどうか
+const STARTED_KEY = "safelink-started";
+function loadStarted(): boolean {
+  try {
+    return window.localStorage.getItem(STARTED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 type Tab = "walk" | "coin" | "near" | "settings";
 const TABS: { id: Tab; label: string }[] = [
   { id: "walk", label: "まち歩き" },
@@ -117,6 +130,8 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
   const [emergency, setEmergency] = useState(false);
   const [conditions, setConditions] = useState<Condition[]>(loadConditions);
   const [tab, setTab] = useState<Tab | null>(null);
+  const [showTitle, setShowTitle] = useState(() => !loadStarted());
+  const [routes, setRoutes] = useState<Record<string, string>>(loadRoutes);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("near");
   const [goalId, setGoalId] = useState<string | null>(null);
   const regions = useMemo(() => assignRegions(shelters), [shelters]);
@@ -256,7 +271,46 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
         : shelters;
   const nearestOne = position ? nearestShelters(position, shelters, 1)[0] : null;
 
+  function start() {
+    setShowTitle(false);
+    try {
+      window.localStorage.setItem(STARTED_KEY, "1");
+    } catch {}
+  }
+
+  const hereRegion = nearestOne ? regions[nearestOne.id] : null;
+  const areaRest = shelters.filter(
+    (s) => regions[s.id].id === hereRegion?.id && !store.checkins[s.id],
+  ).length;
+  const weekly = [
+    {
+      label: "未刻印の避難所を1か所あるく",
+      count: countThisWeek(Object.values(store.checkins)),
+      goal: 1,
+    },
+    {
+      label: "別の方角・エリアのルートを確認する",
+      count: countThisWeek(Object.values(routes)),
+      goal: 2,
+    },
+    {
+      label: "夜の明るさを1か所たしかめる",
+      count: countThisWeek(
+        store.reports
+          .filter((r) => !r.isSample && r.items["夜の明るさ"] !== undefined)
+          .map((r) => r.createdAt),
+      ),
+      goal: 1,
+    },
+  ];
+
   function setGoal(shelter: Shelter) {
+    // 今いるエリアの外を目的地にしたら、「別のルートを確認」に数える（仮の決まり）
+    if (hereRegion && regions[shelter.id].id !== hereRegion.id) {
+      const next = { ...routes, [shelter.id]: new Date().toISOString() };
+      setRoutes(next);
+      saveRoutes(next);
+    }
     setGoalId(shelter.id);
     setSelectedId(null);
     setTab(null);
@@ -444,10 +498,16 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
       {tab === "coin" && <CoinSheet {...common} />}
       {tab === "walk" && (
         <WalkSheet
-          {...common}
-          hasReport={store.reports.some((r) => !r.isSample)}
-          hasConditions={conditions.some((c) => c !== "fire")}
+          position={position}
+          shelters={shelters}
+          regions={regions}
+          checkins={store.checkins}
+          itemsById={itemsById}
+          areaName={hereRegion?.label ?? null}
+          areaRest={areaRest}
+          weekly={weekly}
           onGoal={setGoal}
+          onClose={() => setTab(null)}
         />
       )}
       {tab === "settings" && (
@@ -471,10 +531,25 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
           onReset={() => {
             if (window.confirm("コインと報告をすべて消します。よいですか？")) {
               update({ checkins: {}, reports: [] });
+              setRoutes({});
+              saveRoutes({});
               setGoalId(null);
             }
           }}
+          onTitle={() => {
+            setTab(null);
+            setShowTitle(true);
+          }}
           onClose={() => setTab(null)}
+        />
+      )}
+      {showTitle && (
+        <TitleScreen
+          onStart={start}
+          onNavi={() => {
+            start();
+            setEmergency(true);
+          }}
         />
       )}
       {selected && (
