@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SafeLink 試作</title>
-<meta name="claude:search" content="避難所をめぐってチェックインし、スタンプを集めながら避難所の使いやすさを一言報告するゲームの試作です。簡易地図で現在地を動かし、近くの避難所、報告の自動整理、災害モードでの避難先候補を試せます。緑の避難所サインを思わせる配色の、スマホアプリ風の画面です。防災アプリ、位置情報ゲームのプロトタイプ。">
+<meta name="claude:search" content="避難所をめぐってチェックインし、コインを集めながら避難所の使いやすさを一言報告するゲームの試作です。簡易地図で現在地を動かし、近くの避難所、報告の自動整理、災害モードでの避難先候補を試せます。緑の避難所サインを思わせる配色の、スマホアプリ風の画面です。防災アプリ、位置情報ゲームのプロトタイプ。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
 <style>
@@ -33,7 +33,7 @@ header p{margin:2px 0 0;font-size:14px;opacity:.9}
 body.dis header{background:var(--red)}
 </style>
 <header><div class="in">
-  <div><h1>SafeLink</h1><p>避難所をめぐってスタンプを集める。集めた情報が、もしものときの道しるべになる。</p></div>
+  <div><h1>SafeLink</h1><p>避難所をめぐってコインを集める。集めた情報が、もしものときの道しるべになる。</p></div>
   <div class="modes" role="group" aria-label="モード">
     <button id="mPeace" aria-pressed="true">平時：ゲーム</button>
     <button id="mDis" class="dz" aria-pressed="false">災害モード</button>
@@ -58,7 +58,7 @@ svg#map{display:block;width:100%;height:auto;background:var(--map);touch-action:
 <main>
 <section class="mapbox" aria-label="地図">
   <div class="maphead">
-    <div class="stat">スタンプ <b id="cnt">0</b> / <span id="tot">0</span></div>
+    <div class="stat">コイン <b id="cnt">0</b> / <span id="tot">0</span></div>
     <div class="small">地図をタップすると現在地が移動します（デモ用）</div>
   </div>
   <svg id="map" viewBox="0 0 1000 760" role="img" aria-label="新宿区周辺の簡易地図と避難所"></svg>
@@ -191,7 +191,7 @@ function draw(){
 
 function nearby(){return ALL.map(s=>({s,d:dist(st.pos,s)})).sort((a,b)=>a.d-b.d)}
 function list(){
-  document.getElementById("near").innerHTML=nearby().slice(0,6).map(({s,d})=>`<li><button data-id="${s.id}" class="${st.sel===s.id?"on":""}"><span><b>${esc(s.name)}</b><br><span class="small">${fmt(d)}・徒歩${walk(d)}</span></span>${st.stamps.includes(s.id)?'<span class="tag">スタンプ済</span>':(s.kind==="wide"?'<span class="tag u">広域</span>':"")}</button></li>`).join("");
+  document.getElementById("near").innerHTML=nearby().slice(0,6).map(({s,d})=>`<li><button data-id="${s.id}" class="${st.sel===s.id?"on":""}"><span><b>${esc(s.name)}</b><br><span class="small">${fmt(d)}・徒歩${walk(d)}</span></span>${st.stamps.includes(s.id)?'<span class="tag">刻印済</span>':(s.kind==="wide"?'<span class="tag u">広域</span>':"")}</button></li>`).join("");
 }
 function tagHTML(m){const k=Object.keys(m);if(!k.length)return '<span class="tag u">まだ報告がありません</span>';return k.map(x=>`<span class="tag ${bad(m[x])?"x":good(m[x])?"":"u"}">${esc(x)}：${esc(m[x])}</span>`).join("")}
 
@@ -200,7 +200,7 @@ function detail(){
   if(st.mode==="dis"){el.hidden=true;return}
   el.hidden=false;
   const s=ALL.find(x=>x.id===st.sel);
-  if(!s){el.innerHTML='<h2>避難所を選んでください</h2><p class="small">地図の点か、近くの避難所のリストから選びます。避難所に着いたらチェックインしてスタンプをもらいましょう。移動中は画面を見なくて大丈夫です。</p>';return}
+  if(!s){el.innerHTML='<h2>避難所を選んでください</h2><p class="small">地図の点か、近くの避難所のリストから選びます。避難所に着いたらチェックインしてコインを刻印しましょう。移動中は画面を見なくて大丈夫です。</p>';return}
   const d=dist(st.pos,s),near=d<=200,done=st.stamps.includes(s.id),rs=st.reports[s.id]||[];
   el.innerHTML=`<h2>${esc(s.name)}</h2><div class="small">${esc(s.addr)}・ここから${fmt(d)}（徒歩${walk(d)}）</div>
   <div class="tags">${tagHTML(info(s.id))}</div>
@@ -251,7 +251,7 @@ document.getElementById("near").addEventListener("click",e=>{const b=e.target.cl
 document.getElementById("detail").addEventListener("click",e=>{
   const s=ALL.find(x=>x.id===st.sel);if(!s)return;
   if(e.target.id==="go"){st.pos={lat:s.lat-0.0006,lng:s.lng+0.0004};save();render();toast("避難所に着きました");return}
-  if(e.target.id==="ci"){st.stamps.push(s.id);save();render();toast("スタンプゲット！ "+s.name);return}
+  if(e.target.id==="ci"){st.stamps.push(s.id);save();render();toast("コインを刻印しました！ "+s.name);return}
   if(e.target.dataset.ex){document.getElementById("rep").value=e.target.dataset.ex;return}
   if(e.target.id==="send"){
     const t=document.getElementById("rep").value.trim();if(!t){toast("ひとことを入力してください");return}

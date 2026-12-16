@@ -4,7 +4,7 @@ import type { LatLng } from "./geo";
 export type ShelterKind = "shelter" | "wide"; // 指定避難所／広域避難場所
 
 export type Shelter = LatLng & {
-  id: string; // 名前をそのままIDにする。並び順が変わってもスタンプがずれない
+  id: string; // 名前をそのままIDにする。並び順が変わってもコインがずれない
   name: string;
   kind: ShelterKind;
   address: string; // 広域避難場所は空
