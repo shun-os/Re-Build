@@ -4,7 +4,7 @@ import RegisterSW from "@/components/RegisterSW";
 
 export const metadata: Metadata = {
   title: "SafeLink",
-  description: "避難所をめぐってスタンプを集め、集めた情報が災害時の道しるべになるアプリ",
+  description: "避難所をめぐってコインを集め、集めた情報が災害時の道しるべになるアプリ",
 };
 
 export default function RootLayout({

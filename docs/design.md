@@ -52,7 +52,7 @@ flowchart LR
 | --- | --- | --- |
 | 画面 | Next.js 15（App Router）＋ TypeScript ＋ Tailwind CSS 4 | 慣れていて、画面とサーバーの窓口を1つのプロジェクトで作れる |
 | 地図 | Leaflet ＋ OpenStreetMap | 無料で API キーがいらない |
-| データ | Supabase（PostgreSQL ＋ PostGIS） | 報告とスタンプをためる。匿名ログインがすぐ使える。PostGIS は全国に広げるときの「近い順」に使える（今回は端末で計算する） |
+| データ | Supabase（PostgreSQL ＋ PostGIS） | 報告とコインをためる。匿名ログインがすぐ使える。PostGIS は全国に広げるときの「近い順」に使える（今回は端末で計算する） |
 | オフライン | Service Worker | 電波がなくても避難所の一覧を出すため |
 | AI の窓口 | Next.js の Route Handler（/api/parse-report） | API キーを画面側に出さないため |
 | 公開 | Vercel | GitHub に入れると自動で公開される |
@@ -63,10 +63,10 @@ flowchart LR
 
 | 画面 | パス | 中身 |
 | --- | --- | --- |
-| ホーム（地図） | / | 地図、近くの避難所リスト、スタンプの数、災害モードのボタン（デモ） |
+| ホーム（地図） | / | 地図、近くの避難所リスト、コインの数、災害モードのボタン（デモ） |
 | 避難所カード | /shelters/[id] | 集まった項目、みんなの一言、チェックインのボタン |
-| チェックイン | /shelters/[id]/checkin | スタンプの演出、一言報告、AI が整理したタグ |
-| スタンプ帳 | /stamps | 集めたスタンプの一覧 |
+| チェックイン | /shelters/[id]/checkin | コインの演出、一言報告、AI が整理したタグ |
+| コイン帳 | /stamps | 集めたコインの一覧 |
 | 災害モード | /emergency | 条件（車いす・ペット・高齢者）、第1・第2候補と理由 |
 
 ### 3.2 画面の流れ
@@ -74,9 +74,9 @@ flowchart LR
 ```mermaid
 flowchart TD
   H["ホーム（地図）"] -->|"避難所を選ぶ"| C["避難所カード"]
-  C -->|"200m以内でチェックイン"| K["チェックイン<br>スタンプ＋一言報告"]
+  C -->|"200m以内でチェックイン"| K["チェックイン<br>コイン＋一言報告"]
   K -->|"報告する"| C
-  H --> S["スタンプ帳"]
+  H --> S["コイン帳"]
   H -->|"警報（デモはボタン）"| E["災害モード"]
   C -->|"警報"| E
   K -->|"警報"| E
@@ -84,7 +84,7 @@ flowchart TD
 ```
 
 - 災害モードには、どの画面からでも切り替わる。
-- 見た目は B（ミニマル）と C（スタンプ帳）のどちらかを 12/15 の話し合いで決める。部品の形と配置は共通にし、色と文字だけを切り替える（Tailwind の設定にまとめる）。
+- 見た目は B（ミニマル）と C（コイン帳）のどちらかを 12/15 の話し合いで決める。部品の形と配置は共通にし、色と文字だけを切り替える（Tailwind の設定にまとめる）。
 
 ## 4. データの設計（Supabase）
 
@@ -92,7 +92,7 @@ flowchart TD
 
 ```mermaid
 erDiagram
-  shelters ||--o{ checkins : "スタンプ"
+  shelters ||--o{ checkins : "コイン"
   shelters ||--o{ reports : "一言報告"
   shelters {
     text id PK "例：shinjuku-hanazono-es"
@@ -229,10 +229,10 @@ app/
   page.tsx                  ホーム（地図）
   shelters/[id]/page.tsx    避難所カード
   shelters/[id]/checkin/    チェックイン
-  stamps/page.tsx           スタンプ帳
+  stamps/page.tsx           コイン帳
   emergency/page.tsx        災害モード
   api/parse-report/route.ts 報告の整理の窓口
-components/                 地図、カード、スタンプなどの部品
+components/                 地図、カード、コインなどの部品
 lib/
   geo.ts                    距離と徒歩の時間（作成済み）
   shelters.ts               避難所の型とCSVの読み取り（作成済み）
@@ -270,7 +270,7 @@ supabase/migrations/        テーブルと関数の定義（これから）
 
 - [ ] Adaption で学習したモデルを API で呼べるか（運営に確認中）
 - [ ] 報告の項目に「エレベーター」を足すか
-- [ ] 見た目を B（ミニマル）と C（スタンプ帳）のどちらにするか
+- [ ] 見た目を B（ミニマル）と C（コイン帳）のどちらにするか
 - [ ] 避難所の ID の付け方（区のコード＋名前など）
 - [ ] 災害モードの点数の数字
 - [ ] Service Worker を自分で書くか、ライブラリ（Serwist など）を使うか
