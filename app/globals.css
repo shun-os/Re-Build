@@ -47,3 +47,29 @@ body {
 .disaster .leaflet-tile-pane {
   filter: invert(0.86) sepia(0.18) hue-rotate(185deg) brightness(1.06) contrast(0.94);
 }
+
+/* 平時の配色。値は design-tokens.css（[data-mode="peace"]）から */
+.peace {
+  --surface-base: #f3f7f4;
+  --surface-card: #ffffff;
+  --surface-elevated: #e8f5ee;
+  --ink-primary: #0f1f17;
+  --ink-secondary: #4f6459;
+  --border-subtle: #dbe5de;
+  --brand-primary: #0ea567;
+  --brand-primary-depth: #087145;
+  --brand-soft: #dcf7ea;
+  color: var(--ink-primary);
+}
+
+/* 下のタブに隠れないように、拡大・縮小ボタンを上へ。出典の行は、タブの下に全部見えるようにする */
+.peace .leaflet-bottom.leaflet-left {
+  bottom: 96px;
+}
+
+/* 拡大・縮小ボタンは、指で押せる大きさ（44px）にする */
+.leaflet-container.leaflet-touch .leaflet-bar a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+}
