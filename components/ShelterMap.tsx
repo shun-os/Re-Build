@@ -188,28 +188,37 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
   const buttonClass =
     "min-h-12 rounded-lg border border-gray-400 px-4 py-2 text-lg font-bold disabled:opacity-50";
 
+  if (emergency) {
+    return (
+      <EmergencyView
+        position={position}
+        positionMessage={message}
+        candidates={candidates}
+        conditions={conditions}
+        hasSamples={store.reports.some((r) => r.isSample)}
+        onToggle={toggleCondition}
+        onLocate={locate}
+        onPickStation={pickShinjukuStation}
+        onSeedSamples={seedSamples}
+        onExit={() => setEmergency(false)}
+      />
+    );
+  }
+
   return (
     <div>
       <OfflineNotice />
-      {emergency && (
-        <div role="alert" className="mb-3 rounded-lg bg-red-700 p-4 text-white">
-          <p className="text-2xl font-bold">災害モード（デモ）</p>
-          <p className="text-xl font-bold">混んでいても、危険なら近くの避難所へ逃げてください。</p>
-        </div>
-      )}
       <div className="mb-2 flex flex-wrap items-center gap-3">
-        {!emergency && (
-          <button
-            type="button"
-            onClick={() => {
-              setEmergency(true);
-              setSelectedId(null);
-            }}
-            className={`${buttonClass} border-red-700! text-red-700`}
-          >
-            警報（デモ）：災害モードにする
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => {
+            setEmergency(true);
+            setSelectedId(null);
+          }}
+          className={`${buttonClass} border-red-700! text-red-700`}
+        >
+          警報（デモ）：災害モードにする
+        </button>
         <button type="button" onClick={locate} disabled={loading} className={buttonClass}>
           {loading ? "現在地をさがしています…" : "現在地を表示"}
         </button>
@@ -226,7 +235,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
           デモ：地図をタップして現在地を決める
         </label>
       </div>
-      <div className={`mb-1 flex flex-wrap items-center gap-3 ${emergency ? "hidden" : ""}`}>
+      <div className="mb-1 flex flex-wrap items-center gap-3">
         <p className="text-lg font-bold">
           スタンプ：{stampCount}個（{shelters.length}か所中）
         </p>
@@ -338,7 +347,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
         />
       </MapContainer>
 
-      {!emergency && selected && (
+      {selected && (
         <ShelterPanel
           key={selected.id}
           shelter={selected}
@@ -360,20 +369,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
         />
       )}
 
-      {emergency && (
-        <EmergencyView
-          position={position}
-          candidates={candidates}
-          conditions={conditions}
-          hasSamples={store.reports.some((r) => r.isSample)}
-          onToggle={toggleCondition}
-          onShow={(s) => setFocus({ lat: s.lat, lng: s.lng })}
-          onSeedSamples={seedSamples}
-          onExit={() => setEmergency(false)}
-        />
-      )}
-
-      <section className={`mt-4 ${emergency ? "hidden" : ""}`} aria-labelledby="nearest-title">
+      <section className="mt-4" aria-labelledby="nearest-title">
         <h2 id="nearest-title" className="text-xl font-bold">
           近い避難先
         </h2>

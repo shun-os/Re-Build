@@ -25,3 +25,13 @@ export function formatDistance(meters: number): string {
   const rounded = Math.round(meters / 10) * 10;
   return rounded < 1000 ? `${rounded}m` : `${(meters / 1000).toFixed(1)}km`;
 }
+
+// from から見た to の方角（8方向）。災害ナビの「北西方向」に使う
+export function directionLabel(from: LatLng, to: LatLng): string {
+  const north = to.lat - from.lat;
+  // 経度1度の長さは緯度で変わるので、cos をかけてそろえる
+  const east = (to.lng - from.lng) * Math.cos(toRad(from.lat));
+  const deg = (Math.atan2(east, north) * 180) / Math.PI; // 北が0、東が90
+  const names = ["北", "北東", "東", "南東", "南", "南西", "西", "北西"];
+  return names[(Math.round(deg / 45) + 8) % 8];
+}
