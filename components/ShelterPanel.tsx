@@ -147,7 +147,10 @@ export default function ShelterPanel(props: Props) {
         {latest.length > 0 && (
           <ul className="mt-2 list-disc space-y-1 pl-6 text-base">
             {latest.map((r) => (
-              <li key={r.id}>{r.body}</li>
+              <li key={r.id}>
+                {r.body}
+                {r.isSample && "（サンプル）"}
+              </li>
             ))}
           </ul>
         )}
