@@ -3,22 +3,35 @@
 //  ・ページ（/）は、電波があれば最新を取り、なければ前に保存したものを出す
 //  ・/_next/static/ の部品（JS・CSS）は、名前に版がついているので、保存したものを先に使う
 //  ・国土地理院の地図の背景は、見た場所だけ保存する（多すぎないよう300枚まで）
+//  ・コインの絵（/coins/）は、最初に全部保存する。電波があれば最新を取る
 //  ・/api/ は通さない（報告の整理は、電波があるときだけ）
 const VERSION = "v1";
 const PAGES = `safelink-pages-${VERSION}`;
 const STATIC = `safelink-static-${VERSION}`;
 const TILES = `safelink-tiles-${VERSION}`;
+const COINS = `safelink-coins-${VERSION}`;
 const MAX_TILES = 300;
+
+// コインの絵の一覧。エリアを増やすときは、lib/regions.ts の id と一緒に直す
+const COIN_URLS = ["nishi", "gyoen", "waseda", "okubo", "yotsuya", "kagurazaka", "ochiai"].flatMap(
+  (id) => [`/coins/coin-${id}-before.svg`, `/coins/coin-${id}-after.svg`],
+);
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
-  event.waitUntil(caches.open(PAGES).then((cache) => cache.add("/")));
+  // まだ画面に出ていないコインも、電波がないときに出せるように、ここで全部保存する
+  event.waitUntil(
+    Promise.all([
+      caches.open(PAGES).then((cache) => cache.add("/")),
+      caches.open(COINS).then((cache) => cache.addAll(COIN_URLS)),
+    ]),
+  );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      const keep = [PAGES, STATIC, TILES];
+      const keep = [PAGES, STATIC, TILES, COINS];
       for (const key of await caches.keys()) {
         if (!keep.includes(key)) await caches.delete(key);
       }
@@ -83,6 +96,9 @@ self.addEventListener("fetch", (event) => {
       event.respondWith(networkFirst(request, PAGES));
     } else if (url.pathname.startsWith("/_next/static/")) {
       event.respondWith(cacheFirst(request, STATIC));
+    } else if (url.pathname.startsWith("/coins/")) {
+      // ファイル名に版がついていないので、絵を直したら届くように、電波を先に使う
+      event.respondWith(networkFirst(request, COINS));
     }
     return;
   }
