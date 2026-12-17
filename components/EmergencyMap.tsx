@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, useMap } from "react-leaflet";
 import type { Candidate } from "@/lib/emergency";
 import type { LatLng } from "@/lib/geo";
+import { FLOOD_ATTRIBUTION, FLOOD_TILE_URL } from "./floodLayer";
 
 const RANK_COLORS = [
   { bg: "#34d399", ink: "#0b291e" },
@@ -37,9 +38,14 @@ function Fit({ points, focus }: { points: [number, number][]; focus: LatLng | nu
   return null;
 }
 
-type Props = { position: LatLng | null; candidates: Candidate[]; focus: LatLng | null };
+type Props = {
+  position: LatLng | null;
+  candidates: Candidate[];
+  focus: LatLng | null;
+  showFlood: boolean;
+};
 
-export default function EmergencyMap({ position, candidates, focus }: Props) {
+export default function EmergencyMap({ position, candidates, focus, showFlood }: Props) {
   const top = candidates.slice(0, 2);
   const me: [number, number] | null = position ? [position.lat, position.lng] : null;
   const points: [number, number][] = [
@@ -59,6 +65,16 @@ export default function EmergencyMap({ position, candidates, focus }: Props) {
         attribution='<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>（淡色地図・色調加工）'
         maxZoom={18}
       />
+      {showFlood && (
+        // 下の地図が読めるように、半透明で重ねる
+        <TileLayer
+          url={FLOOD_TILE_URL}
+          attribution={FLOOD_ATTRIBUTION}
+          opacity={0.6}
+          maxNativeZoom={17}
+          maxZoom={18}
+        />
+      )}
       {me &&
         top.map((c, i) => (
           // 点線は方角の目安（道順ではない）

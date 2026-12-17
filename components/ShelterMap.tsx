@@ -172,13 +172,13 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
 
   // デモ用のサンプル報告を入れる（is_sample = true）。もう入っているときは、何もしない
   function seedSamples() {
-    if (store.reports.some((r) => r.isSample)) return;
+    if (store.reports.some((r) => r.id.startsWith("sample4-"))) return;
     const now = Date.now();
     const added: StoredReport[] = SAMPLE_REPORTS.flatMap((r, i) =>
       shelters.some((s) => s.id === r.shelterName)
         ? [
             {
-              id: `sample-${i}`,
+              id: `sample4-${i}`,
               shelterId: r.shelterName,
               body: r.body,
               items: parseReport(r.body),
@@ -189,7 +189,8 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
           ]
         : [],
     );
-    update({ ...store, reports: [...store.reports, ...added] });
+    const own = store.reports.filter((r) => !r.isSample); // 前のサンプルは入れ替える
+    update({ ...store, reports: [...own, ...added] });
   }
 
   function toggleCondition(c: Condition) {
@@ -252,7 +253,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
         positionMessage={message}
         candidates={candidates}
         conditions={conditions}
-        hasSamples={store.reports.some((r) => r.isSample)}
+        hasSamples={store.reports.some((r) => r.id.startsWith("sample4-"))}
         onToggle={toggleCondition}
         onLocate={locate}
         onPickStation={pickShinjukuStation}
