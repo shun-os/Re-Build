@@ -12,7 +12,7 @@ import { CoinIcon, primaryButton, Sheet, subButton } from "./ui";
 
 type Props = {
   shelter: Shelter;
-  region: Region;
+  region?: Region; // コインの対象外（新宿区の外）は、ない
   position: LatLng | null;
   mintedAt: string | undefined;
   reports: StoredReport[]; // この避難所の報告だけ
@@ -36,7 +36,9 @@ const EXAMPLES = [
 export default function SpotSheet(props: Props) {
   const { shelter, region, position, mintedAt, reports } = props;
   const [body, setBody] = useState("");
-  const [saved, setSaved] = useState<StoredReport | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  // 保存した報告を毎回探す（AI の答えで置きかわったら、表示も変わる）
+  const saved = reports.find((r) => r.id === savedId);
   const status = position ? checkinStatus(position, shelter) : null;
   const tallies = tally(reports);
 
@@ -52,16 +54,22 @@ export default function SpotSheet(props: Props) {
       </p>
 
       <div className="flex flex-col items-center gap-1 text-center">
-        <CoinIcon region={region.id} minted={!!mintedAt} size={140} />
-        <p className="text-lg font-black">{region.coin}</p>
+        {region ? (
+          <>
+            <CoinIcon region={region.id} minted={!!mintedAt} size={140} />
+            <p className="text-lg font-black">{region.coin}</p>
+          </>
+        ) : (
+          <p className="text-base font-bold">ご当地コインは、新宿区の避難所だけです</p>
+        )}
         <p className="text-base text-(--ink-secondary)" role="status">
           {mintedAt
-            ? `刻印しました（${new Date(mintedAt).toLocaleDateString("ja-JP")}）`
+            ? `${region ? "刻印" : "チェックイン"}しました（${new Date(mintedAt).toLocaleDateString("ja-JP")}）`
             : !status
-              ? "現在地を決めると、刻印できるかを調べます"
+              ? `現在地を決めると、${region ? "刻印" : "チェックイン"}できるかを調べます`
               : status.ok
-                ? "刻印できます"
-                : `あと ${formatDistance(status.meters - CHECKIN_RADIUS_M)} 近づくと刻印できます`}
+                ? `${region ? "刻印" : "チェックイン"}できます`
+                : `あと ${formatDistance(status.meters - CHECKIN_RADIUS_M)} 近づくと${region ? "刻印" : "チェックイン"}できます`}
         </p>
       </div>
 
@@ -73,7 +81,7 @@ export default function SpotSheet(props: Props) {
             disabled={!status?.ok}
             onClick={props.onMint}
           >
-            ご当地コインを刻印する
+            {region ? "ご当地コインを刻印する" : "チェックインする"}
           </button>
           <button type="button" className={subButton} onClick={props.onSetGoal}>
             この避難所を目的地にする
@@ -91,7 +99,7 @@ export default function SpotSheet(props: Props) {
           onSubmit={(e) => {
             e.preventDefault();
             if (!body.trim()) return;
-            setSaved(props.onReport(body.trim()));
+            setSavedId(props.onReport(body.trim()).id);
             setBody("");
           }}
         >
@@ -129,6 +137,7 @@ export default function SpotSheet(props: Props) {
           </div>
           <textarea
             id="report-body"
+            aria-describedby="report-note"
             value={body}
             onChange={(e) => setBody(e.target.value)}
             maxLength={MAX_LENGTH}
@@ -136,6 +145,9 @@ export default function SpotSheet(props: Props) {
             placeholder="例：入口は東門。段差なしで入れた"
             className="w-full rounded-2xl border-2 border-(--border-subtle) bg-(--surface-base) p-3 text-lg"
           />
+          <p id="report-note" className="text-base font-bold">
+            名前や電話番号など、個人の情報は書かないでください。
+          </p>
           {/* いまは簡易ルールで整理する。AIにつなぐまで「AI」とは書かない */}
           <button type="submit" className={primaryButton} disabled={!body.trim()}>
             項目に整理する
@@ -144,7 +156,7 @@ export default function SpotSheet(props: Props) {
             <p role="status" className="rounded-2xl bg-(--brand-soft) p-3 text-base font-bold">
               {Object.keys(saved.items).length === 0
                 ? "受け取りました。項目は見つかりませんでした。"
-                : `整理しました（簡易ルール）：${ITEM_KEYS.filter(
+                : `整理しました（${saved.parser === "rule" ? "簡易ルール" : "AI"}）：${ITEM_KEYS.filter(
                     (k) => saved.items[k] !== undefined,
                   )
                     .map((k) => `${k}：${saved.items[k]}`)
@@ -184,7 +196,9 @@ export default function SpotSheet(props: Props) {
               </li>
             ))}
         </ul>
-        <p className="mt-2 text-sm">チェックと報告は、この端末の中にだけ保存します（デモ）。</p>
+        <p className="mt-2 text-sm">
+          チェックと報告は、この端末の中にだけ保存します（デモ）。整理のために、報告の文だけをサーバーに送ります。位置情報は送りません。
+        </p>
       </div>
     </Sheet>
   );

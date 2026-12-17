@@ -26,7 +26,8 @@ import { directionLabel, distanceMeters, formatDistance, type LatLng } from "@/l
 import { loadStore, saveStore, type StoreData, type StoredReport } from "@/lib/localStore";
 import { nearestShelters } from "@/lib/nearest";
 import { parseReport, type ReportItems } from "@/lib/parseReport";
-import { assignRegions, regionCenter } from "@/lib/regions";
+import { requestParse } from "@/lib/requestParse";
+import { assignRegions, isCoinSpot, regionCenter } from "@/lib/regions";
 import { SAMPLE_REPORTS } from "@/lib/sampleReports";
 import type { Shelter } from "@/lib/shelters";
 import { summarize } from "@/lib/summary";
@@ -134,7 +135,9 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
   const [routes, setRoutes] = useState<Record<string, string>>(loadRoutes);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["id"]>("near");
   const [goalId, setGoalId] = useState<string | null>(null);
-  const regions = useMemo(() => assignRegions(shelters), [shelters]);
+  // コインの対象と、そのエリア分け。対象外の避難所は regions に入らない
+  const coinShelters = useMemo(() => shelters.filter(isCoinSpot), [shelters]);
+  const regions = useMemo(() => assignRegions(coinShelters), [coinShelters]);
   // チェックインと報告。この部品は、ブラウザでだけ動くので、最初から localStorage を読める
   const [store, setStore] = useState<StoreData>(() => loadStore());
 
@@ -155,12 +158,28 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
       shelterId,
       body,
       items: parseReport(body),
-      parser: "rule", // いまは簡易ルール。AI につなぐときに変える
+      parser: "rule", // まず簡易ルール。AI の答えが返ったら、下で置きかえる
       isSample: false,
       createdAt: new Date().toISOString(),
     };
     update({ ...store, reports: [...store.reports, report] });
+    void replaceWithAi(report.id, body);
     return report;
+  }
+
+  // 窓口を呼び、AI が整理できたときだけ、項目を置きかえる。
+  // 返事を待つ間に保存内容が変わるので、一番新しい状態（prev）を使って書きかえる
+  async function replaceWithAi(reportId: string, body: string) {
+    const ai = await requestParse(body);
+    if (!ai) return;
+    setStore((prev) => {
+      const next = {
+        ...prev,
+        reports: prev.reports.map((r) => (r.id === reportId ? { ...r, ...ai } : r)),
+      };
+      saveStore(next);
+      return next;
+    });
   }
 
   // 避難所ごとの「集まった項目」。災害モードの点数に使う
@@ -207,9 +226,9 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
     setFocus({ lat: shelter.lat, lng: shelter.lng });
   }
 
-  // 全部の避難所が入る範囲にあわせる（座標がずれていても、見切れない）
-  const lats = shelters.map((s) => s.lat);
-  const lngs = shelters.map((s) => s.lng);
+  // 最初は新宿区が入る範囲を出す（まわりの区まで入れると、ピンが重なって地図が見えない）
+  const lats = coinShelters.map((s) => s.lat);
+  const lngs = coinShelters.map((s) => s.lng);
   const bounds: LatLngBoundsExpression = [
     [Math.min(...lats), Math.min(...lngs)],
     [Math.max(...lats), Math.max(...lngs)],
@@ -266,10 +285,12 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
   const goal = shelters.find((s) => s.id === goalId) ?? null;
   const visible =
     filter === "rest"
-      ? shelters.filter((s) => !store.checkins[s.id])
+      ? coinShelters.filter((s) => !store.checkins[s.id])
       : filter === "near" && position
         ? nearestShelters(position, shelters, 5)
-        : shelters;
+        : filter === "near"
+          ? coinShelters // 現在地を決める前は、新宿区だけ出す（地図が見えるように）
+          : shelters;
   const nearestOne = position ? nearestShelters(position, shelters, 1)[0] : null;
 
   function start() {
@@ -279,14 +300,17 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
     } catch {}
   }
 
-  const hereRegion = nearestOne ? regions[nearestOne.id] : null;
-  const areaRest = shelters.filter(
+  const hereRegion = nearestOne ? (regions[nearestOne.id] ?? null) : null;
+  // 新宿区の外では、区の名前を出す
+  const hereName = hereRegion?.full ?? nearestOne?.address.match(/^東京都(.+?区)/)?.[1];
+  const mintedCount = coinShelters.filter((s) => store.checkins[s.id]).length;
+  const areaRest = coinShelters.filter(
     (s) => regions[s.id].id === hereRegion?.id && !store.checkins[s.id],
   ).length;
   const weekly = [
     {
       label: "未刻印の避難所を1か所あるく",
-      count: countThisWeek(Object.values(store.checkins)),
+      count: countThisWeek(coinShelters.flatMap((s) => store.checkins[s.id] ?? [])),
       goal: 1,
     },
     {
@@ -307,7 +331,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
 
   function setGoal(shelter: Shelter) {
     // 今いるエリアの外を目的地にしたら、「別のルートを確認」に数える（仮の決まり）
-    if (hereRegion && regions[shelter.id].id !== hereRegion.id) {
+    if (hereRegion && regions[shelter.id] && regions[shelter.id].id !== hereRegion.id) {
       const next = { ...routes, [shelter.id]: new Date().toISOString() };
       setRoutes(next);
       saveRoutes(next);
@@ -389,9 +413,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
               いま歩いている地域
             </span>
             <span className="text-base font-black">
-              {nearestOne && distanceMeters(position!, nearestOne) < 1500
-                ? regions[nearestOne.id].full
-                : "新宿区周辺"}
+              {nearestOne && distanceMeters(position!, nearestOne) < 1500 ? hereName : "新宿区周辺"}
             </span>
           </p>
           <button
@@ -488,7 +510,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
             {t.label}
             {t.id === "coin" && (
               <span className="ml-1 rounded-full bg-[#d99b00] px-1.5 text-white">
-                {Object.keys(store.checkins).length}
+                {mintedCount}
               </span>
             )}
           </button>
@@ -496,11 +518,11 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
       </nav>
 
       {tab === "near" && <NearSheet {...common} />}
-      {tab === "coin" && <CoinSheet {...common} />}
+      {tab === "coin" && <CoinSheet {...common} shelters={coinShelters} />}
       {tab === "walk" && (
         <WalkSheet
           position={position}
-          shelters={shelters}
+          shelters={coinShelters}
           regions={regions}
           checkins={store.checkins}
           itemsById={itemsById}
@@ -520,7 +542,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
             setDemo(on);
             if (on) setTab(null);
           }}
-          onRegion={(id) => moveTo(regionCenter(shelters, regions, id), id)}
+          onRegion={(id) => moveTo(regionCenter(coinShelters, regions, id), id)}
           onStation={() => {
             pickShinjukuStation();
             setTab(null);
