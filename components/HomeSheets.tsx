@@ -24,7 +24,7 @@ function Card({ s, note, c }: { s: Shelter; note: string; c: Common }) {
         onClick={() => c.onSelect(s)}
         className="flex h-full w-full flex-col items-center gap-1 rounded-2xl border border-(--border-subtle) bg-(--surface-base) p-3 text-center"
       >
-        <CoinIcon region={c.regions[s.id].id} minted={!!c.checkins[s.id]} />
+        {c.regions[s.id] && <CoinIcon region={c.regions[s.id].id} minted={!!c.checkins[s.id]} />}
         <span className="text-base font-black">{s.name}</span>
         <span className="text-sm font-bold text-(--ink-secondary)">{note}</span>
       </button>
@@ -186,7 +186,7 @@ export function SettingsSheet(p: SettingsProps) {
       <div className="rounded-2xl border border-(--border-subtle) p-3 text-sm">
         <p className="font-black">出典・プライバシー</p>
         <p>
-          地図・避難所データ：国土地理院「地理院タイル（淡色地図）」「指定緊急避難場所・指定避難所データ」（新宿区周辺の試作用の抜粋。位置がずれている可能性があります）。デモのサンプル報告を含みます。位置情報は端末の中だけで使い、送信も保存もしません。
+          地図・避難所データ：国土地理院「地理院タイル（淡色地図）」「指定緊急避難場所・指定避難所データ」（新宿区と、となりの7区の指定避難所。受け入れる人が決まっている施設は除きます）。最新でない場合や、載っていない場合があります。詳しくは各区に確認してください。デモのサンプル報告を含みます。位置情報は端末の中だけで使い、送信も保存もしません。
         </p>
       </div>
     </Sheet>

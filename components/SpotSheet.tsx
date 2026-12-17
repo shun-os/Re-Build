@@ -12,7 +12,7 @@ import { CoinIcon, primaryButton, Sheet, subButton } from "./ui";
 
 type Props = {
   shelter: Shelter;
-  region: Region;
+  region?: Region; // コインの対象外（新宿区の外）は、ない
   position: LatLng | null;
   mintedAt: string | undefined;
   reports: StoredReport[]; // この避難所の報告だけ
@@ -55,16 +55,22 @@ export default function SpotSheet(props: Props) {
       </p>
 
       <div className="flex flex-col items-center gap-1 text-center">
-        <CoinIcon region={region.id} minted={!!mintedAt} size={140} />
-        <p className="text-lg font-black">{region.coin}</p>
+        {region ? (
+          <>
+            <CoinIcon region={region.id} minted={!!mintedAt} size={140} />
+            <p className="text-lg font-black">{region.coin}</p>
+          </>
+        ) : (
+          <p className="text-base font-bold">ご当地コインは、新宿区の避難所だけです</p>
+        )}
         <p className="text-base text-(--ink-secondary)" role="status">
           {mintedAt
-            ? `刻印しました（${new Date(mintedAt).toLocaleDateString("ja-JP")}）`
+            ? `${region ? "刻印" : "チェックイン"}しました（${new Date(mintedAt).toLocaleDateString("ja-JP")}）`
             : !status
-              ? "現在地を決めると、刻印できるかを調べます"
+              ? `現在地を決めると、${region ? "刻印" : "チェックイン"}できるかを調べます`
               : status.ok
-                ? "刻印できます"
-                : `あと ${formatDistance(status.meters - CHECKIN_RADIUS_M)} 近づくと刻印できます`}
+                ? `${region ? "刻印" : "チェックイン"}できます`
+                : `あと ${formatDistance(status.meters - CHECKIN_RADIUS_M)} 近づくと${region ? "刻印" : "チェックイン"}できます`}
         </p>
       </div>
 
@@ -76,7 +82,7 @@ export default function SpotSheet(props: Props) {
             disabled={!status?.ok}
             onClick={props.onMint}
           >
-            ご当地コインを刻印する
+            {region ? "ご当地コインを刻印する" : "チェックインする"}
           </button>
           <button type="button" className={subButton} onClick={props.onSetGoal}>
             この避難所を目的地にする
