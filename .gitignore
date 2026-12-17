@@ -46,3 +46,6 @@ next-env.d.ts
 
 # VS Code 拡張機能が作るファイル
 .github/modernize/
+
+# デザインの受け渡し用（手元だけで使う）
+/handoff/

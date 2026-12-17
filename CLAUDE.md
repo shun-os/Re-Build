@@ -88,7 +88,7 @@
 
 ## 8. 今あるもの（2026-12-14時点）
 
-- リポジトリ：Next.jsの土台、CI（.github/workflows/ci.yml）、PRとIssueのテンプレート、lib/parseReport.ts、data/（避難所サンプルCSV、学習データひな形）、prototype/index.html（HTML1枚のデモ）
+- リポジトリ：Next.jsの土台、CI（.github/workflows/ci.yml）、PRとIssueのテンプレート、lib/parseReport.ts、data/（避難所サンプルCSV、学習データひな形）。HTML1枚のデモは docs/demo/index.html（古い版の prototype/ は2026-12-17に削除）
 - docs/（index.md、plan.md、rules.md、demo/index.html）：mainにマージ済み（PR #1、#16、#17）。GitHub Pages（main /docs）で https://shun-os.github.io/Re-Build/ に公開する設定にする
 - 資料の正本は docs/ に置く。Claudeのドキュメントは古くなるので参照しない
 - data/shelters_shinjuku_sample.csv は取り込みの途中で要約ツールを通したため、座標がずれている可能性がある。本番は国土地理院の元データに差し替える
