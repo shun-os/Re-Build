@@ -5,6 +5,7 @@ import { useState } from "react";
 import { CONDITION_LABELS, type Candidate, type Condition } from "@/lib/emergency";
 import { directionLabel, formatDistance, walkMinutes, type LatLng } from "@/lib/geo";
 import EmergencyMap from "./EmergencyMap";
+import { FLOOD_LEGEND } from "./floodLayer";
 import { KIND_STYLE } from "./kindStyle";
 
 type Props = {
@@ -42,6 +43,7 @@ const RANK = [
 export default function EmergencyView(props: Props) {
   const { position, candidates, conditions } = props;
   const [focus, setFocus] = useState<LatLng | null>(null);
+  const [showFlood, setShowFlood] = useState(false); // 最初は隠す（候補を見やすくするため）
   const fire = conditions.includes("fire");
   // Service Worker が働いているときだけ「保存済」と出す（開発中は出ない）
   const saved = typeof navigator !== "undefined" && !!navigator.serviceWorker?.controller;
@@ -111,6 +113,43 @@ export default function EmergencyView(props: Props) {
             </div>
           </section>
 
+          <section>
+            <button
+              type="button"
+              aria-pressed={showFlood}
+              onClick={() => setShowFlood(!showFlood)}
+              className={`${buttonClass} w-full ${showFlood ? selectedClass : ""}`}
+            >
+              {showFlood ? "✔ 浸水の想定を表示中" : "浸水の想定を表示"}
+            </button>
+            {showFlood && (
+              <div className="mt-2 space-y-2 text-sm">
+                <p className="font-bold">
+                  洪水の「想定」です。今の浸水の状況ではありません。色がない場所も、安全とは限りません。
+                </p>
+                <ul className="flex flex-wrap gap-x-3 gap-y-1">
+                  {FLOOD_LEGEND.map((l) => (
+                    <li key={l.label} className="flex items-center gap-1">
+                      {l.colors.map((color) => (
+                        <span
+                          key={color}
+                          aria-hidden
+                          className="inline-block size-4 border border-(--border-subtle)"
+                          style={{ backgroundColor: color }}
+                        />
+                      ))}
+                      {l.label}
+                    </li>
+                  ))}
+                </ul>
+                <p>
+                  下水があふれる浸水（内水）は含みません。通信がないと、表示されないことがあります。
+                </p>
+                <p>出典：「ハザードマップポータルサイト」</p>
+              </div>
+            )}
+          </section>
+
           {!position || candidates.length === 0 ? (
             <section className="space-y-3">
               <p className="text-xl font-bold" role="status">
@@ -160,12 +199,22 @@ export default function EmergencyView(props: Props) {
                 >
                   地図で見る
                 </button>
+                {/* 出発地は渡さない（このアプリから現在地を外に送らないため）。Googleマップ側の現在地が使われる */}
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${c.shelter.lat},${c.shelter.lng}&travelmode=walking`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${buttonClass} mt-3 flex w-full items-center justify-center`}
+                >
+                  Googleマップで道順を見る
+                </a>
               </article>
             ))
           )}
 
           <div className="space-y-2 text-sm text-(--ink-secondary)">
             <p>距離はまっすぐ測った長さです。点線は方角の目安で、道順ではありません。</p>
+            <p>Googleマップの道順には通信が必要です。道の安全は、周りを見て確かめてください。</p>
             <p>混雑・報告は、デモ用のサンプルです。</p>
             <p>出典：国土地理院「指定緊急避難場所・指定避難所データ」</p>
             <button
@@ -181,7 +230,12 @@ export default function EmergencyView(props: Props) {
 
         {/* スマホでは上、横幅があるときは右に地図 */}
         <div className="order-first h-[24vh] shrink-0 md:order-none md:h-auto md:flex-1">
-          <EmergencyMap position={position} candidates={candidates} focus={focus} />
+          <EmergencyMap
+            position={position}
+            candidates={candidates}
+            focus={focus}
+            showFlood={showFlood}
+          />
         </div>
       </div>
     </div>

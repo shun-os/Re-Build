@@ -26,7 +26,7 @@ const POOL_SIZE = 20; // 現在地から近い順に、まず20件まで取る
 
 type Adjustment = { points: number; reason: string };
 
-// 条件ごとの足し引き。報告がない項目は 0 点で、理由に「まだ報告なし」と出す
+// 条件ごとの足し引き。報告がない項目は 0 点で、理由に「まだ確かな情報なし」と出す
 function adjust(condition: Condition, shelter: Shelter, items: ReportItems): Adjustment | null {
   switch (condition) {
     case "wheelchair": {
@@ -35,14 +35,14 @@ function adjust(condition: Condition, shelter: Shelter, items: ReportItems): Adj
         return { points: -300, reason: "バリアフリー ○ の報告があります（順位が上がる）" };
       if (v === "×")
         return { points: 2000, reason: "バリアフリー × の報告があります（順位が下がる）" };
-      return { points: 0, reason: "バリアフリー：まだ報告なし" };
+      return { points: 0, reason: "バリアフリー：まだ確かな情報なし" };
     }
     case "pet": {
       const v = items["ペット"];
       if (v === "可") return { points: -250, reason: "ペット可の報告があります（順位が上がる）" };
       if (v === "不可")
         return { points: 1500, reason: "ペット不可の報告があります（順位が下がる）" };
-      return { points: 0, reason: "ペット：まだ報告なし" };
+      return { points: 0, reason: "ペット：まだ確かな情報なし" };
     }
     case "elderly": {
       const v = items["トイレ"];
@@ -50,7 +50,7 @@ function adjust(condition: Condition, shelter: Shelter, items: ReportItems): Adj
         return { points: -200, reason: `トイレ：${v}の報告があります（順位が上がる）` };
       if (v === "和式のみ")
         return { points: 600, reason: "トイレ：和式のみの報告があります（順位が下がる）" };
-      return { points: 0, reason: "トイレ：まだ報告なし" };
+      return { points: 0, reason: "トイレ：まだ確かな情報なし" };
     }
     case "fire":
       return shelter.kind === "wide"

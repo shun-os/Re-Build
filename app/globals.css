@@ -43,8 +43,9 @@ body {
   color: var(--ink-primary);
 }
 
-/* 地理院の淡色地図を、暗い色に加工する（出典に「色調加工」と書くこと） */
-.disaster .leaflet-tile-pane {
+/* 地理院の淡色地図を、暗い色に加工する（出典に「色調加工」と書くこと）。
+   下の地図だけにかける。浸水の想定の色まで変わると、凡例と合わなくなる */
+.disaster .base-tiles {
   filter: invert(0.86) sepia(0.18) hue-rotate(185deg) brightness(1.06) contrast(0.94);
 }
 

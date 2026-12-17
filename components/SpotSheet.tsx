@@ -6,7 +6,7 @@ import { directionLabel, formatDistance, walkMinutes, type LatLng } from "@/lib/
 import type { StoredReport } from "@/lib/localStore";
 import type { Region } from "@/lib/regions";
 import type { Shelter } from "@/lib/shelters";
-import { ITEM_KEYS, summarize } from "@/lib/summary";
+import { ITEM_KEYS, tally } from "@/lib/summary";
 import { KIND_STYLE } from "./kindStyle";
 import { CoinIcon, primaryButton, Sheet, subButton } from "./ui";
 
@@ -40,8 +40,7 @@ export default function SpotSheet(props: Props) {
   // 保存した報告を毎回探す（AI の答えで置きかわったら、表示も変わる）
   const saved = reports.find((r) => r.id === savedId);
   const status = position ? checkinStatus(position, shelter) : null;
-  const summary = summarize(reports);
-  const keys = ITEM_KEYS.filter((k) => summary[k] !== undefined);
+  const tallies = tally(reports);
 
   return (
     <Sheet title={shelter.name} onClose={props.onClose}>
@@ -169,16 +168,19 @@ export default function SpotSheet(props: Props) {
 
       <div>
         <h3 className="text-lg font-black">集まった情報</h3>
-        {keys.length === 0 ? (
+        {tallies.length === 0 ? (
           <p className="text-base">まだ報告がありません。</p>
         ) : (
-          <ul className="mt-1 flex flex-wrap gap-2">
-            {keys.map((k) => (
+          <ul className="mt-1 space-y-2">
+            {tallies.map((t) => (
               <li
-                key={k}
-                className="rounded-full bg-(--surface-elevated) px-3 py-1 text-base font-bold"
+                key={t.key}
+                className="rounded-2xl bg-(--surface-elevated) px-3 py-2 text-base font-bold"
               >
-                {k}：{summary[k]}
+                {t.status === "confirmed" && `${t.key}：${t.value}（${t.total}人中${t.agree}人）`}
+                {t.status === "checking" && `${t.key}：${t.value}（確認中・${t.total}人）`}
+                {t.status === "split" && `${t.key}：意見が分かれています（${t.total}人）`}
+                {t.hasSample && <span className="font-normal">・サンプルを含む</span>}
               </li>
             ))}
           </ul>
