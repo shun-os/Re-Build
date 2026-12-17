@@ -71,6 +71,12 @@ export const REGIONS = [
 export type Region = (typeof REGIONS)[number];
 export type RegionId = Region["id"];
 
+// コインの対象は、新宿区の避難所だけ。まわりの区は、地図と災害ナビだけに使う。
+// 住所が空なのは広域避難場所で、今のデータでは新宿区の中のものだけ
+export function isCoinSpot(s: Shelter): boolean {
+  return s.address === "" || s.address.startsWith("東京都新宿区");
+}
+
 function byAddress(address: string): Region | undefined {
   const town = address.replace("東京都", "").replace("新宿区", "");
   return REGIONS.find((r) => r.towns.some((t) => town.startsWith(t)));
