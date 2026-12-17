@@ -61,6 +61,7 @@ export default function EmergencyMap({ position, candidates, focus, showFlood }:
       aria-label="避難先の地図"
     >
       <TileLayer
+        className="base-tiles"
         url="https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png"
         attribution='<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>（淡色地図・色調加工）'
         maxZoom={18}
