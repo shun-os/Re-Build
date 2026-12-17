@@ -1,6 +1,6 @@
 # CLAUDE.md（SafeLink 開発の引き継ぎメモ）
 
-作成：2026-12-14 22:32／更新：2026-12-16　熊谷駿介（claude.aiでの相談内容をまとめたもの）
+作成：2026-12-14 22:32／更新：2026-12-17　熊谷駿介（claude.aiでの相談内容をまとめたもの）
 
 このファイルは、VS Code（Claude Code）で開発を続けるための前提です。作業の前に必ず読んでください。
 
@@ -46,7 +46,7 @@
 - Webアプリ（PWA）として作る。iPhoneで使う想定の見た目にする。ネイティブアプリ化は発表で「今後の展望」として話す
 - 技術：Next.js 15（App Router）＋ TypeScript ＋ Tailwind CSS 4、Supabase（PostgreSQL＋PostGIS、匿名ログイン、Storage、Realtime）、Leaflet＋OpenStreetMap、Service Worker（オフライン）、Vercel（公開）、Figma（デザイン）
 - フォントはWebフォントを使わずOS標準（ネットにつながらない環境でもビルドが止まらないため）
-- 避難所データ：国土地理院「指定緊急避難場所・指定避難所データ」。デモ地域は東京都新宿区周辺
+- 避難所データ：国土地理院「指定緊急避難場所・指定避難所データ」。デモ地域は東京都新宿区周辺（避難所は新宿区ととなりの7区。コインは新宿区だけ）
 - 報告の整理：本番はAdaptionで学習したモデル。今は lib/parseReport.ts の簡易ルールで代用（差し替えはこのファイルだけ）
 - 開発ルール：mainへ直接pushしない／ブランチ名は feature/・fix/・design/・data/・docs/／コミットは「種類: 内容」を日本語／PRはCI（lint・prettier・build）が通ればマージ可（承認0人）／Squash mergeのみ
 - 秘密情報：.env.local に置く（.gitignore済み）。.env.example には名前だけ
@@ -86,12 +86,16 @@
 - アプリでの使い方（案）：Adaptionのホストモデルに例を見せて整理させる。つながらないときは、簡易ルール（lib/parseReport.ts）を使う。余裕があれば、Tinyモデルを手元のMacで動かす。学習したモデルは、精度と勝率を発表で見せる
 - だむんさんはサインインとクレジットの受け取りが完了済み
 
-## 8. 今あるもの（2026-12-14時点）
+## 8. 今あるもの（2026-12-17時点）
 
 - リポジトリ：Next.jsの土台、CI（.github/workflows/ci.yml）、PRとIssueのテンプレート、lib/parseReport.ts、data/（避難所サンプルCSV、学習データひな形）。HTML1枚のデモは docs/demo/index.html（古い版の prototype/ は2026-12-17に削除）
 - docs/（index.md、plan.md、rules.md、demo/index.html）：mainにマージ済み（PR #1、#16、#17）。GitHub Pages（main /docs）で https://shun-os.github.io/Re-Build/ に公開する設定にする
 - 資料の正本は docs/ に置く。Claudeのドキュメントは古くなるので参照しない
-- data/shelters_shinjuku_sample.csv は取り込みの途中で要約ツールを通したため、座標がずれている可能性がある。本番は国土地理院の元データに差し替える
+- 避難所データ：data/shelters_shinjuku_area.csv（469件。新宿・千代田・港・文京・渋谷・中野・豊島・練馬）。指定避難所459件は国土地理院のデータから作った（受入対象者が決まっている施設は除く）。広域避難場所10件は以前の試作データから引き継いだもので、位置は未確認
+- コインの対象は新宿区の70件だけ。ほかの区でもチェックインと報告はできる
+- 報告のまとめは多数決（3人以上の7割が同じ答えの項目だけを順位に使う。数字は仮）。1台の端末は1人と数えるので、デモはサンプル報告を入れてから見せる
+- 災害ナビ：洪水の浸水想定の重ね表示（順位には使わない）と、Googleマップの道順へのリンクがある
+- 公開先：https://re-build-green.vercel.app
 - 2人の招待済み。全員クローン完了
 
 ## 9. まだ決まっていないこと
