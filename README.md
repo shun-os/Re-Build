@@ -10,7 +10,7 @@ cp .env.example .env.local   # 必要なキーを .env.local に書く（Gitに�
 npm run dev                   # http://localhost:3000
 ```
 
-試作版（HTML1枚）は `prototype/index.html` をブラウザで開くと動きます。
+試作版（HTML1枚）は `docs/demo/index.html` をブラウザで開くと動きます。
 
 ## フォルダ
 
@@ -20,7 +20,9 @@ npm run dev                   # http://localhost:3000
 | components/ | 画面の部品                                          |
 | lib/        | 計算・データ取得。報告の整理は `lib/parseReport.ts` |
 | data/       | 避難所データ、Adaptionの学習データ                  |
-| prototype/  | 最初の試作（HTML1枚）                               |
+| docs/       | 企画書、ルール、設計書、試作版（GitHub Pages）      |
+| public/     | コインの絵、オフライン用の Service Worker           |
+| scripts/    | 学習データのチェック                                |
 
 ## 開発のルール（要点）
 
