@@ -26,6 +26,7 @@ import { directionLabel, distanceMeters, formatDistance, type LatLng } from "@/l
 import { loadStore, saveStore, type StoreData, type StoredReport } from "@/lib/localStore";
 import { nearestShelters } from "@/lib/nearest";
 import { parseReport, type ReportItems } from "@/lib/parseReport";
+import { requestParse } from "@/lib/requestParse";
 import { assignRegions, regionCenter } from "@/lib/regions";
 import { SAMPLE_REPORTS } from "@/lib/sampleReports";
 import type { Shelter } from "@/lib/shelters";
@@ -155,12 +156,28 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
       shelterId,
       body,
       items: parseReport(body),
-      parser: "rule", // いまは簡易ルール。AI につなぐときに変える
+      parser: "rule", // まず簡易ルール。AI の答えが返ったら、下で置きかえる
       isSample: false,
       createdAt: new Date().toISOString(),
     };
     update({ ...store, reports: [...store.reports, report] });
+    void replaceWithAi(report.id, body);
     return report;
+  }
+
+  // 窓口を呼び、AI が整理できたときだけ、項目を置きかえる。
+  // 返事を待つ間に保存内容が変わるので、一番新しい状態（prev）を使って書きかえる
+  async function replaceWithAi(reportId: string, body: string) {
+    const ai = await requestParse(body);
+    if (!ai) return;
+    setStore((prev) => {
+      const next = {
+        ...prev,
+        reports: prev.reports.map((r) => (r.id === reportId ? { ...r, ...ai } : r)),
+      };
+      saveStore(next);
+      return next;
+    });
   }
 
   // 避難所ごとの「集まった項目」。災害モードの点数に使う
