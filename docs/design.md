@@ -112,7 +112,14 @@ flowchart TD
 | safelink-prepare | わたしの備え（車いす・ペット・高齢者） |
 | safelink-last-online | 最後に電波があった日時 |
 
-4.1〜4.3 は、Supabase に移すときの**予定**です。
+報告の共有（2026-12-18 追加）：NEXT_PUBLIC_SHARED_REPORTS=on のときだけ、報告を Supabase の reports 表に送り、ほかの人の報告も読む（lib/sharedReports.ts）。コイン（チェックイン）は、今も端末の中だけ。
+
+| キー | 中身 |
+| --- | --- |
+| safelink-shared-cache-v1 | 前回読んだ、みんなの報告（電波がないときに見せる） |
+| safelink-pending-v1 | まだ送れていない自分の報告（電波が戻ったら送り直す） |
+
+4.1 の reports と 4.3 の reports の決まりは、Supabase に作成済み（supabase/migrations/）。shelters・checkins と 4.2 のビューは、まだ**予定**です。
 
 ### 4.1 テーブル
 
@@ -290,12 +297,13 @@ supabase/migrations/        テーブルと関数の定義（これから）
 
 ## 10. 環境変数
 
-今の公開版は、環境変数なしで動く。下は、接続するときに使う予定の名前です。
+今の公開版は、環境変数なしで動く（共有はオフ）。NEXT_PUBLIC_ で始まる値はビルドのときに書き込まれるので、変えたら Vercel で Redeploy する。
 
 | 名前 | 用途 | 置き場所 |
 | --- | --- | --- |
 | NEXT_PUBLIC_SUPABASE_URL | Supabase の場所 | .env.local、Vercel |
 | NEXT_PUBLIC_SUPABASE_ANON_KEY | 画面から使う公開用のキー | .env.local、Vercel |
+| NEXT_PUBLIC_SHARED_REPORTS | on のときだけ、報告をみんなと共有する。空ならオフ（今の公開版と同じ） | .env.local、Vercel（まず Preview だけ） |
 | ADAPTION_MODEL_ENDPOINT | 学習したモデルの呼び出し先（今は呼べない） | サーバー側だけ |
 | ADAPTION_API_KEY | Adaption のキー | サーバー側だけ |
 | LLM_API_KEY | 予備の AI のキー | サーバー側だけ |
