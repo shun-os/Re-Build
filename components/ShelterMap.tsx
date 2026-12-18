@@ -34,6 +34,7 @@ import {
   fetchSharedReports,
   loadPending,
   loadSharedCache,
+  logSharingSetup,
   savePending,
   sendReport,
   SHARING_ENABLED,
@@ -199,6 +200,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
 
   // 開いたとき・電波が戻ったとき：みんなの報告を読み直し、送れていない報告を送り直す
   useEffect(() => {
+    logSharingSetup();
     if (!SHARING_ENABLED) return;
     async function sync() {
       const fresh = await fetchSharedReports();

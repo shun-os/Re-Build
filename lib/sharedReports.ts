@@ -16,6 +16,21 @@ const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 export const SHARING_ENABLED =
   process.env.NEXT_PUBLIC_SHARED_REPORTS === "on" && !!SUPABASE_URL && !!KEY;
 
+// コンソールに記録を残す（開発者ツールの「Console」で見る）。キーの中身は出さない
+function log(message: string, detail?: unknown) {
+  if (detail === undefined) console.info(`[SafeLink共有] ${message}`);
+  else console.info(`[SafeLink共有] ${message}`, detail);
+}
+
+// 共有が動くかどうかと、その理由を1回だけ記録する。値が入っているかだけを出し、中身は出さない
+export function logSharingSetup() {
+  log(SHARING_ENABLED ? "共有：オン" : "共有：オフ（端末の中だけで動きます）", {
+    NEXT_PUBLIC_SHARED_REPORTS: process.env.NEXT_PUBLIC_SHARED_REPORTS ?? "(なし)",
+    NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL ? "入っている" : "(なし)",
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: KEY ? "入っている" : "(なし)",
+  });
+}
+
 const TIMEOUT_MS = 5000; // 電波が弱いときに、画面を待たせすぎない
 const CACHE_KEY = "safelink-shared-cache-v1"; // 電波がないときに見せる、前回読んだ分
 const PENDING_KEY = "safelink-pending-v1"; // まだ送れていない自分の報告のID
@@ -68,11 +83,16 @@ export async function fetchSharedReports(): Promise<SharedReport[] | null> {
       .order("created_at", { ascending: false })
       .limit(500)
       .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
-    if (error || !data) return null;
+    if (error || !data) {
+      log("みんなの報告を読めませんでした", error);
+      return null;
+    }
     const reports = (data as Row[]).map(toReport);
     saveCache(reports);
+    log(`みんなの報告を読みました：${reports.length}件`);
     return reports;
-  } catch {
+  } catch (e) {
+    log("みんなの報告を読めませんでした（つながらない）", e);
     return null;
   }
 }
@@ -109,7 +129,11 @@ export async function sendReport(report: StoredReport, onSite: boolean): Promise
     const { data: session } = await supabase.auth.getSession();
     if (!session.session) {
       const { error } = await supabase.auth.signInAnonymously();
-      if (error) return { status: "pending" };
+      if (error) {
+        log("匿名ログインに失敗しました", error);
+        return { status: "pending" };
+      }
+      log("匿名ログインしました");
     }
     const { data, error } = await supabase
       .from("reports")
@@ -125,10 +149,17 @@ export async function sendReport(report: StoredReport, onSite: boolean): Promise
       .single();
     if (error) {
       // 23505 = 同じ人・同じ避難所・同じ日の2回目（データベースの決まりで止まった）
-      return error.code === "23505" ? { status: "duplicate" } : { status: "pending" };
+      if (error.code === "23505") {
+        log("今日はこの避難所に共有済みなので、送りませんでした（1日1回）");
+        return { status: "duplicate" };
+      }
+      log("報告を送れませんでした", error);
+      return { status: "pending" };
     }
+    log(`報告を共有しました：${report.shelterId}`);
     return { status: "shared", remoteId: data.id as string, voter: data.voter as string };
-  } catch {
+  } catch (e) {
+    log("報告を送れませんでした（つながらない）", e);
     return { status: "pending" };
   }
 }
