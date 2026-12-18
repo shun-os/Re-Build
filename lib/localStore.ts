@@ -11,6 +11,10 @@ export type StoredReport = {
   parser: "rule" | "hosted" | "adaption"; // 設計書 4.1 の reports.parser に合わせる
   isSample: boolean; // デモ用のサンプルか
   createdAt: string; // ISO 8601
+  // ここから下は、共有（lib/sharedReports.ts）を使うときだけ入る
+  remoteId?: string; // Supabase の reports.id（共有できた報告）
+  voter?: string; // 1人1票を数える番号（ほかの人の報告）
+  shareStatus?: "sending" | "shared" | "duplicate" | "pending";
 };
 
 export type StoreData = {

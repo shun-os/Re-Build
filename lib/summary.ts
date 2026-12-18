@@ -30,10 +30,10 @@ export function tally(reports: StoredReport[]): Tally[] {
   const newestFirst = [...reports].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return ITEM_KEYS.flatMap((key) => {
     // 1人1票（同じ人は、いちばん新しい答えだけ）。
-    // 今は利用者を見分けられないので、この端末の報告はまとめて1人、サンプルは1件を1人と数える
+    // サンプルは1件を1人、ほかの人の報告は voter（共有の番号）ごとに1人、この端末の報告はまとめて1人と数える
     const votes = new Map<string, StoredReport>();
     for (const r of newestFirst) {
-      const voter = r.isSample ? r.id : "this-device";
+      const voter = r.isSample ? r.id : (r.voter ?? "this-device");
       if (r.items[key] !== undefined && !votes.has(voter)) votes.set(voter, r);
     }
     const recent = [...votes.values()].slice(0, RECENT_VOTERS);
