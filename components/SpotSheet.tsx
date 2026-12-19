@@ -7,7 +7,9 @@ import type { StoredReport } from "@/lib/localStore";
 import type { Region } from "@/lib/regions";
 import { relativeTime } from "@/lib/relativeTime";
 import type { Shelter } from "@/lib/shelters";
-import { ITEM_KEYS, tally } from "@/lib/summary";
+import { ITEM_KEYS, MIN_VOTERS, tally } from "@/lib/summary";
+import ItemIcon from "./ItemIcon";
+import { extraRemarks } from "@/lib/remarks";
 import { KIND_STYLE } from "./kindStyle";
 import { CoinMint, primaryButton, Sheet, subButton } from "./ui";
 
@@ -26,11 +28,7 @@ type Props = {
 };
 
 const MAX_LENGTH = 200;
-const PARSER_LABEL: Record<StoredReport["parser"], string> = {
-  rule: "簡易ルール",
-  hosted: "AI・Gemma 4",
-  adaption: "AI・学習したモデル",
-};
+const SHOWN_REPORTS = 3; // 報告の一覧に出す件数
 // 共有の結果。色ではなく文で伝える
 const SHARE_LABEL: Record<NonNullable<StoredReport["shareStatus"]>, string> = {
   sending: "みんなに共有しています…",
@@ -38,6 +36,12 @@ const SHARE_LABEL: Record<NonNullable<StoredReport["shareStatus"]>, string> = {
   duplicate: "この避難所には今日もう共有したので、この端末にだけ保存しました（共有は1日1回）。",
   pending: "電波が戻ったら、みんなに共有します。",
 };
+const PARSER_NAME: Record<string, string> = {
+  rule: "簡易ルール",
+  hosted: "AI・Gemma 4",
+  adaption: "AI・学習したモデル",
+};
+
 const EXAMPLES = [
   "入口に階段が3段あって車いすはきつい",
   "スロープがあって車いすでも入れた",
@@ -51,23 +55,21 @@ export default function SpotSheet(props: Props) {
   const { shelter, region, position, mintedAt, reports } = props;
   const [celebrate, setCelebrate] = useState(false); // 刻印した直後だけ、アニメーションを出す
   const [body, setBody] = useState("");
-  const [savedId, setSavedId] = useState<string | null>(null);
-  // 保存した報告を毎回探す（AI の答えで置きかわったら、表示も変わる）
-  const saved = reports.find((r) => r.id === savedId);
   const status = position ? checkinStatus(position, shelter) : null;
   // 今日（日本時間）、この避難所へ共有ずみなら、続きの入力を止める（共有は1日1回。何件も端末に溜めない）
   const jstDay = (iso: string) =>
     new Date(iso).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" });
   const today = jstDay(new Date().toISOString());
-  const lockedToday =
-    props.sharing &&
-    reports.some(
-      (r) =>
-        !r.voter &&
-        !r.isSample &&
-        (r.shareStatus === "shared" || r.shareStatus === "duplicate") &&
-        jstDay(r.createdAt) === today,
-    );
+  // 自分の報告（ほかの人の報告とサンプルは除く）。新しい順
+  const mine = reports
+    .filter((r) => !r.voter && !r.isSample)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // 今日、この避難所に自分の報告があれば、もう入力させない（1つの避難所に1日1回）。
+  // 共有がうまくいったかどうか（shareStatus）では決めない。送信中・電波待ち・失敗でも、
+  // 「今日もう報告した」ことは変わらないため。以前はここで shared/duplicate だけを見ていて、
+  // 電波待ちの報告があると何度でも入力できてしまっていた
+  const todayReport = mine.find((r) => jstDay(r.createdAt) === today);
+  const lockedToday = !!todayReport;
   const tallies = tally(reports);
 
   return (
@@ -124,13 +126,13 @@ export default function SpotSheet(props: Props) {
         </div>
       )}
 
-      {mintedAt && (
+      {mintedAt && !lockedToday && (
         <form
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
             if (!body.trim()) return;
-            setSavedId(props.onReport(body.trim()).id);
+            props.onReport(body.trim()); // 保存すると今日の報告になり、入力欄が「すみました」の枠に変わる
             setBody("");
           }}
         >
@@ -147,7 +149,6 @@ export default function SpotSheet(props: Props) {
                   key={t}
                   type="button"
                   aria-pressed={picked}
-                  disabled={lockedToday}
                   onClick={() => {
                     const next = picked
                       ? parts.filter((p) => p !== t)
@@ -172,7 +173,6 @@ export default function SpotSheet(props: Props) {
             aria-describedby="report-note"
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            disabled={lockedToday}
             maxLength={MAX_LENGTH}
             rows={3}
             placeholder="例：入口は東門。段差なしで入れた"
@@ -181,43 +181,45 @@ export default function SpotSheet(props: Props) {
           <p id="report-note" className="text-base font-bold">
             名前や電話番号など、個人の情報は書かないでください。
           </p>
-          {/* どの方法で整理したかを出す。ホストモデルは Gemma 4（lib/reportParser.ts） */}
-          <button type="submit" className={primaryButton} disabled={!body.trim() || lockedToday}>
+          <p className="text-sm">
+            整理のために、報告の文を外部のAIサービス（Adaption）に送ることがあります。
+          </p>
+          {/* いまは簡易ルールで整理する。AIにつなぐまで「AI」とは書かない */}
+          <button type="submit" className={primaryButton} disabled={!body.trim()}>
             項目に整理する
           </button>
-          {saved && (
-            <p role="status" className="rounded-2xl bg-(--brand-soft) p-3 text-base font-bold">
-              {Object.keys(saved.items).length === 0
-                ? "受け取りました。項目は見つかりませんでした。"
-                : `整理しました（${PARSER_LABEL[saved.parser]}）：${ITEM_KEYS.filter(
-                    (k) => saved.items[k] !== undefined,
-                  )
-                    .map((k) => `${k}：${saved.items[k]}`)
-                    .join("、")}`}
-              {props.sharing && saved.shareStatus && saved.shareStatus !== "duplicate" && (
-                <span className="mt-1 block font-normal">{SHARE_LABEL[saved.shareStatus]}</span>
-              )}
-            </p>
-          )}
-          {lockedToday && saved?.shareStatus !== "duplicate" && (
-            <p role="status" className="rounded-2xl bg-(--brand-soft) p-3 text-base font-bold">
-              今日は、この避難所への共有ずみです。続きの報告は、明日できます。
-            </p>
-          )}
-          {/* 1日1回の制限で共有できなかったとき。見落とさないよう、目立つ枠で出す。
-              色だけに頼らず、「！」と文でも伝える。報告はこの端末に保存されている */}
-          {props.sharing && saved?.shareStatus === "duplicate" && (
-            <div
-              role="alert"
-              className="rounded-2xl border-2 border-amber-600 bg-amber-100 p-3 text-base font-bold text-amber-950"
-            >
-              <p className="text-lg font-black">！ 今日はもう共有しています</p>
-              <p className="mt-1">
-                この避難所への共有は、1日1回までです。今回の報告は、この端末にだけ保存しました。明日、また共有できます。
-              </p>
-            </div>
-          )}
         </form>
+      )}
+
+      {/* 今日の報告がすんだら、入力欄の代わりにこの枠だけを出す（入力欄を残すと、また送れると思ってしまう） */}
+      {mintedAt && todayReport && (
+        <div role="status" className="space-y-2 rounded-2xl bg-(--brand-soft) p-4 text-base">
+          <p className="text-lg font-black">✓ 今日の報告はすみました</p>
+          <p className="font-bold">「{todayReport.body}」</p>
+          <p>
+            {Object.keys(todayReport.items).length === 0
+              ? "項目は見つかりませんでした。"
+              : `整理しました（${PARSER_NAME[todayReport.parser] ?? "AI"}）：${ITEM_KEYS.filter(
+                  (k) => todayReport.items[k] !== undefined,
+                )
+                  .map((k) => `${k}：${todayReport.items[k]}`)
+                  .join("、")}`}
+          </p>
+          {props.sharing && todayReport.shareStatus && todayReport.shareStatus !== "duplicate" && (
+            <p>{SHARE_LABEL[todayReport.shareStatus]}</p>
+          )}
+          <p className="text-sm">この避難所には、明日また報告できます（1日1回）。</p>
+        </div>
+      )}
+      {/* 別の端末・アカウントで先に共有されていて、データベースの「1日1回」で止まったとき */}
+      {props.sharing && todayReport?.shareStatus === "duplicate" && (
+        <div
+          role="alert"
+          className="rounded-2xl border-2 border-amber-600 bg-amber-100 p-3 text-base font-bold text-amber-950"
+        >
+          <p className="text-lg font-black">！ 共有はできませんでした</p>
+          <p className="mt-1">今日はもう共有ずみのため、この報告はこの端末にだけ保存しました。</p>
+        </div>
       )}
 
       <div>
@@ -229,31 +231,48 @@ export default function SpotSheet(props: Props) {
             {tallies.map((t) => (
               <li
                 key={t.key}
-                className="rounded-2xl bg-(--surface-elevated) px-3 py-2 text-base font-bold"
+                className="flex items-center gap-3 rounded-2xl bg-(--surface-elevated) px-3 py-2 text-base font-bold"
               >
-                {t.status === "confirmed" && `${t.key}：${t.value}（${t.total}人中${t.agree}人）`}
-                {t.status === "checking" && `${t.key}：${t.value}（確認中・${t.total}人）`}
-                {t.status === "split" && `${t.key}：意見が分かれています（${t.total}人）`}
-                {t.hasSample && <span className="font-normal">・サンプルを含む</span>}
+                {/* 項目名は、文字ではなくアイコンで（読み上げ用の名前は、アイコンに付いている） */}
+                <ItemIcon name={t.key} />
+                <span>
+                  {t.status === "confirmed" && `${t.value}　${t.agree}/${t.total}人`}
+                  {t.status === "checking" && `${t.value}　確認中 ${t.total}/${MIN_VOTERS}`}
+                  {t.status === "split" && `意見が分かれています（${t.total}人）`}
+                  {t.hasSample && <span className="font-normal">・サンプルを含む</span>}
+                </span>
               </li>
             ))}
           </ul>
         )}
-        <ul className="mt-2 list-disc pl-6 text-base">
-          {[...reports]
+        {(() => {
+          // 項目（バリアフリー〜入口）に入らなかった言葉だけを、「ほかの気づき」として出す。
+          // 項目にまとめた内容は上に出ているので、文を全部は出さない。同じ言葉は1回だけ、新しい3件まで
+          const remarks = [...reports]
             .filter((r) => !r.voter) // ほかの人の報告の文は、サーバーが見せない（いたずら・個人情報対策）
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-            // 同じ文は1回だけ出す（制限の前に溜まった重複を、一覧で見せない）
-            .filter((r, i, all) => all.findIndex((x) => x.body === r.body) === i)
-            .slice(0, 5)
-            .map((r) => (
-              <li key={r.id}>
-                {r.body}
-                {/* デモ用のサンプルだけ、だれが・いつかを出す（本物の報告は、いままでどおり） */}
-                {r.isSample && `（テストユーザー・サンプル：${relativeTime(r.createdAt)}）`}
-              </li>
-            ))}
-        </ul>
+            .flatMap((r) => extraRemarks(r.body).map((text) => ({ id: r.id, text, r })))
+            .filter((x, i, all) => all.findIndex((y) => y.text === x.text) === i);
+          if (remarks.length === 0) return null;
+          return (
+            // 画面の広いとき（タブレット・パソコン）だけ出す。スマホでは、上の項目だけにして短くする
+            <div className="hidden sm:block">
+              <h4 className="mt-3 text-base font-black">ほかの気づき</h4>
+              <ul className="mt-1 list-disc pl-6 text-base">
+                {remarks.slice(0, SHOWN_REPORTS).map((x) => (
+                  <li key={`${x.id}-${x.text}`}>
+                    {x.text}
+                    {/* デモ用のサンプルだけ、だれが・いつかを出す（本物の報告は、いままでどおり） */}
+                    {x.r.isSample && `（テストユーザー・サンプル：${relativeTime(x.r.createdAt)}）`}
+                  </li>
+                ))}
+              </ul>
+              {remarks.length > SHOWN_REPORTS && (
+                <p className="mt-1 text-sm">ほか{remarks.length - SHOWN_REPORTS}件</p>
+              )}
+            </div>
+          );
+        })()}
         {reports.some((r) => r.voter) && (
           <p className="mt-1 text-sm">
             ほかの人の報告：{reports.filter((r) => r.voter).length}
@@ -262,8 +281,8 @@ export default function SpotSheet(props: Props) {
         )}
         <p className="mt-2 text-sm">
           {props.sharing
-            ? "コインはこの端末の中にだけ保存します。報告の文と整理した項目は、みんなと共有します（1つの避難所に1日1回）。位置情報は送りません。"
-            : "チェックと報告は、この端末の中にだけ保存します（デモ）。整理のために、報告の文だけをサーバーに送ります。位置情報は送りません。"}
+            ? "コインはこの端末の中にだけ保存します。報告の文と整理した項目は、みんなと共有します（1つの避難所に1日1回）。整理のために、報告の文を外部のAIサービス（Adaption）に送ることがあります。位置情報は送りません。"
+            : "チェックと報告は、この端末の中にだけ保存します（デモ）。整理のために、報告の文だけをサーバーに送ります（外部のAIサービス（Adaption）に送ることがあります）。位置情報は送りません。"}
         </p>
       </div>
     </Sheet>
