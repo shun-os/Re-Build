@@ -26,6 +26,11 @@ type Props = {
 };
 
 const MAX_LENGTH = 200;
+const PARSER_LABEL: Record<StoredReport["parser"], string> = {
+  rule: "簡易ルール",
+  hosted: "AI・Gemma 4",
+  adaption: "AI・学習したモデル",
+};
 // 共有の結果。色ではなく文で伝える
 const SHARE_LABEL: Record<NonNullable<StoredReport["shareStatus"]>, string> = {
   sending: "みんなに共有しています…",
@@ -176,7 +181,7 @@ export default function SpotSheet(props: Props) {
           <p id="report-note" className="text-base font-bold">
             名前や電話番号など、個人の情報は書かないでください。
           </p>
-          {/* いまは簡易ルールで整理する。AIにつなぐまで「AI」とは書かない */}
+          {/* どの方法で整理したかを出す。ホストモデルは Gemma 4（lib/reportParser.ts） */}
           <button type="submit" className={primaryButton} disabled={!body.trim() || lockedToday}>
             項目に整理する
           </button>
@@ -184,7 +189,7 @@ export default function SpotSheet(props: Props) {
             <p role="status" className="rounded-2xl bg-(--brand-soft) p-3 text-base font-bold">
               {Object.keys(saved.items).length === 0
                 ? "受け取りました。項目は見つかりませんでした。"
-                : `整理しました（${saved.parser === "rule" ? "簡易ルール" : "AI"}）：${ITEM_KEYS.filter(
+                : `整理しました（${PARSER_LABEL[saved.parser]}）：${ITEM_KEYS.filter(
                     (k) => saved.items[k] !== undefined,
                   )
                     .map((k) => `${k}：${saved.items[k]}`)
