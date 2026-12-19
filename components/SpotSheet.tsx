@@ -233,6 +233,8 @@ export default function SpotSheet(props: Props) {
           {[...reports]
             .filter((r) => !r.voter) // ほかの人の報告の文は、サーバーが見せない（いたずら・個人情報対策）
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            // 同じ文は1回だけ出す（制限の前に溜まった重複を、一覧で見せない）
+            .filter((r, i, all) => all.findIndex((x) => x.body === r.body) === i)
             .slice(0, 5)
             .map((r) => (
               <li key={r.id}>
