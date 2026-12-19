@@ -169,10 +169,23 @@ export default function SpotSheet(props: Props) {
                   )
                     .map((k) => `${k}：${saved.items[k]}`)
                     .join("、")}`}
-              {props.sharing && saved.shareStatus && (
+              {props.sharing && saved.shareStatus && saved.shareStatus !== "duplicate" && (
                 <span className="mt-1 block font-normal">{SHARE_LABEL[saved.shareStatus]}</span>
               )}
             </p>
+          )}
+          {/* 1日1回の制限で共有できなかったとき。見落とさないよう、目立つ枠で出す。
+              色だけに頼らず、「！」と文でも伝える。報告はこの端末に保存されている */}
+          {props.sharing && saved?.shareStatus === "duplicate" && (
+            <div
+              role="alert"
+              className="rounded-2xl border-2 border-amber-600 bg-amber-100 p-3 text-base font-bold text-amber-950"
+            >
+              <p className="text-lg font-black">！ 今日はもう共有しています</p>
+              <p className="mt-1">
+                この避難所への共有は、1日1回までです。今回の報告は、この端末にだけ保存しました。明日、また共有できます。
+              </p>
+            </div>
           )}
         </form>
       )}
