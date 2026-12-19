@@ -38,8 +38,8 @@ const SHARE_LABEL: Record<NonNullable<StoredReport["shareStatus"]>, string> = {
 };
 const PARSER_NAME: Record<string, string> = {
   rule: "簡易ルール",
-  hosted: "AI",
-  adaption: "AI",
+  hosted: "AI・Gemma 4",
+  adaption: "AI・学習したモデル",
 };
 
 const EXAMPLES = [
@@ -181,6 +181,9 @@ export default function SpotSheet(props: Props) {
           <p id="report-note" className="text-base font-bold">
             名前や電話番号など、個人の情報は書かないでください。
           </p>
+          <p className="text-sm">
+            整理のために、報告の文を外部のAIサービス（Adaption）に送ることがあります。
+          </p>
           {/* いまは簡易ルールで整理する。AIにつなぐまで「AI」とは書かない */}
           <button type="submit" className={primaryButton} disabled={!body.trim()}>
             項目に整理する
@@ -278,8 +281,8 @@ export default function SpotSheet(props: Props) {
         )}
         <p className="mt-2 text-sm">
           {props.sharing
-            ? "コインはこの端末の中にだけ保存します。報告の文と整理した項目は、みんなと共有します（1つの避難所に1日1回）。位置情報は送りません。"
-            : "チェックと報告は、この端末の中にだけ保存します（デモ）。整理のために、報告の文だけをサーバーに送ります。位置情報は送りません。"}
+            ? "コインはこの端末の中にだけ保存します。報告の文と整理した項目は、みんなと共有します（1つの避難所に1日1回）。整理のために、報告の文を外部のAIサービス（Adaption）に送ることがあります。位置情報は送りません。"
+            : "チェックと報告は、この端末の中にだけ保存します（デモ）。整理のために、報告の文だけをサーバーに送ります（外部のAIサービス（Adaption）に送ることがあります）。位置情報は送りません。"}
         </p>
       </div>
     </Sheet>
