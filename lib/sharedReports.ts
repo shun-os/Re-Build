@@ -50,7 +50,6 @@ export type SharedReport = StoredReport & { voter: string; remote: true };
 type Row = {
   id: string;
   shelter_id: string;
-  body: string;
   items: ReportItems;
   parser: StoredReport["parser"];
   created_at: string;
@@ -62,7 +61,7 @@ function toReport(row: Row): SharedReport {
     id: `remote-${row.id}`,
     remoteId: row.id,
     shelterId: row.shelter_id,
-    body: row.body,
+    body: "", // ほかの人の報告の文は、サーバーが読ませない（読むのは整理した項目だけ）
     items: row.items ?? {},
     parser: row.parser,
     isSample: false,
@@ -79,7 +78,7 @@ export async function fetchSharedReports(): Promise<SharedReport[] | null> {
   try {
     const { data, error } = await supabase
       .from("reports")
-      .select("id, shelter_id, body, items, parser, created_at, voter")
+      .select("id, shelter_id, items, parser, created_at, voter")
       .order("created_at", { ascending: false })
       .limit(500)
       .abortSignal(AbortSignal.timeout(TIMEOUT_MS));
