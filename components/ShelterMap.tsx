@@ -300,13 +300,13 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
 
   // デモ用のサンプル報告を入れる（is_sample = true）。もう入っているときは、何もしない
   function seedSamples() {
-    if (store.reports.some((r) => r.id.startsWith("sample4-"))) return;
+    if (store.reports.some((r) => r.id.startsWith("sample5-"))) return;
     const now = Date.now();
     const added: StoredReport[] = SAMPLE_REPORTS.flatMap((r, i) =>
       shelters.some((s) => s.id === r.shelterName)
         ? [
             {
-              id: `sample4-${i}`,
+              id: `sample5-${i}`,
               shelterId: r.shelterName,
               body: r.body,
               items: parseReport(r.body),
@@ -381,7 +381,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
         positionMessage={message}
         candidates={candidates}
         conditions={conditions}
-        hasSamples={store.reports.some((r) => r.id.startsWith("sample4-"))}
+        hasSamples={store.reports.some((r) => r.id.startsWith("sample5-"))}
         onToggle={toggleCondition}
         onLocate={locate}
         onPickStation={pickShinjukuStation}
