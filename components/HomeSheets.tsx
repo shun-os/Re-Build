@@ -16,17 +16,72 @@ type Common = {
   onClose: () => void;
 };
 
-function Card({ s, note, c }: { s: Shelter; note: string; c: Common }) {
+// 住所から「渋谷区」などの区名を取り出す（新宿区外の避難所カードで表示する用）
+function wardName(address: string): string {
+  return address.match(/東京都([^区]+区)/)?.[1] ?? "新宿区外";
+}
+
+// 新宿区外（コイン対象外）の避難所に出す、コインと同じ大きさ（56px）の丸アイコン
+function OutsideWardBadge({ checkedIn }: { checkedIn: boolean }) {
+  return (
+    <span
+      role="img"
+      aria-label={checkedIn ? "チェックイン済みの避難所（コイン対象外）" : "コイン対象外の避難所"}
+      className={`relative flex size-14 shrink-0 items-center justify-center rounded-full border-2 border-dashed ${
+        checkedIn
+          ? "border-(--brand-primary) bg-(--brand-soft) text-(--brand-primary-depth)"
+          : "border-[#cbd5ce] bg-[#eef2ef] text-(--ink-secondary)"
+      }`}
+    >
+      {/* 避難所（建物）のシンプルなアイコン */}
+      <svg
+        width="26"
+        height="26"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <rect x="4" y="4" width="16" height="17" rx="2" />
+        <path d="M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4" />
+      </svg>
+      {checkedIn && (
+        <span
+          aria-hidden="true"
+          className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full bg-(--brand-primary) text-xs font-black text-white"
+        >
+          ✓
+        </span>
+      )}
+    </span>
+  );
+}
+
+function Card({ s, note, area, c }: { s: Shelter; note: string; area?: string; c: Common }) {
+  const region = c.regions[s.id];
+  const checkedIn = !!c.checkins[s.id];
   return (
     <li>
       <button
         type="button"
         onClick={() => c.onSelect(s)}
-        className="flex h-full w-full flex-col items-center gap-1 rounded-2xl border border-(--border-subtle) bg-(--surface-base) p-3 text-center"
+        className="flex h-full w-full flex-col items-center gap-1.5 rounded-2xl border border-(--border-subtle) bg-(--surface-base) p-3.5 text-center shadow-[0_2px_8px_rgba(15,31,23,0.05)] transition active:scale-[0.98]"
       >
-        {c.regions[s.id] && <CoinIcon region={c.regions[s.id].id} minted={!!c.checkins[s.id]} />}
-        <span className="text-base font-black">{s.name}</span>
-        <span className="text-sm font-bold text-(--ink-secondary)">{note}</span>
+        {region ? (
+          <CoinIcon region={region.id} minted={checkedIn} />
+        ) : (
+          <OutsideWardBadge checkedIn={checkedIn} />
+        )}
+        <span className="text-base leading-snug font-black">{s.name}</span>
+        {area && <span className="text-sm font-bold text-(--ink-secondary)">{area}</span>}
+        {note && (
+          <span className="mt-auto pt-0.5 text-sm font-black text-(--brand-primary-depth) tabular-nums">
+            {note}
+          </span>
+        )}
       </button>
     </li>
   );
@@ -36,13 +91,20 @@ export function NearSheet(c: Common) {
   const list = c.position ? nearestShelters(c.position, c.shelters, 8) : [];
   return (
     <Sheet title="ちかくの避難所" onClose={c.onClose}>
-      {!c.position && <p className="text-lg">右下の丸いボタンで、現在地を決めてください。</p>}
+      {c.position ? (
+        <p className="text-sm font-bold text-(--ink-secondary)">
+          タップすると避難所の詳細や目的地設定を開きます。
+        </p>
+      ) : (
+        <p className="text-lg">右下の丸いボタンで、現在地を決めてください。</p>
+      )}
       <ul className="grid grid-cols-2 gap-3">
         {list.map((s) => (
           <Card
             key={s.id}
             s={s}
             c={c}
+            area={c.regions[s.id] ? c.regions[s.id].label : wardName(s.address)}
             note={`${directionLabel(c.position!, s)}・${formatDistance(s.meters)}（直線）`}
           />
         ))}
