@@ -5,6 +5,7 @@ import { checkinStatus, CHECKIN_RADIUS_M } from "@/lib/checkin";
 import { directionLabel, formatDistance, walkMinutes, type LatLng } from "@/lib/geo";
 import type { StoredReport } from "@/lib/localStore";
 import type { Region } from "@/lib/regions";
+import { relativeTime } from "@/lib/relativeTime";
 import type { Shelter } from "@/lib/shelters";
 import { ITEM_KEYS, tally } from "@/lib/summary";
 import { KIND_STYLE } from "./kindStyle";
@@ -217,7 +218,8 @@ export default function SpotSheet(props: Props) {
             .map((r) => (
               <li key={r.id}>
                 {r.body}
-                {r.isSample && "（サンプル）"}
+                {/* デモ用のサンプルだけ、だれが・いつかを出す（本物の報告は、いままでどおり） */}
+                {r.isSample && `（テストユーザー・サンプル：${relativeTime(r.createdAt)}）`}
               </li>
             ))}
         </ul>
