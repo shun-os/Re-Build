@@ -7,7 +7,9 @@ import type { StoredReport } from "@/lib/localStore";
 import type { Region } from "@/lib/regions";
 import { relativeTime } from "@/lib/relativeTime";
 import type { Shelter } from "@/lib/shelters";
-import { ITEM_KEYS, tally } from "@/lib/summary";
+import { ITEM_KEYS, MIN_VOTERS, tally } from "@/lib/summary";
+import ItemIcon from "./ItemIcon";
+import { extraRemarks } from "@/lib/remarks";
 import { KIND_STYLE } from "./kindStyle";
 import { CoinMint, primaryButton, Sheet, subButton } from "./ui";
 
@@ -26,6 +28,7 @@ type Props = {
 };
 
 const MAX_LENGTH = 200;
+const SHOWN_REPORTS = 3; // 報告の一覧に出す件数
 // 共有の結果。色ではなく文で伝える
 const SHARE_LABEL: Record<NonNullable<StoredReport["shareStatus"]>, string> = {
   sending: "みんなに共有しています…",
@@ -38,18 +41,6 @@ const PARSER_NAME: Record<string, string> = {
   hosted: "AI",
   adaption: "AI",
 };
-
-// 報告の文1行。自分の報告には「あなた」、サンプルには「テストユーザー」と、いつかを添える
-function ReportLine({ report }: { report: StoredReport }) {
-  return (
-    <li className="rounded-xl border border-(--border-subtle) px-3 py-2">
-      {report.body}
-      <span className="block text-sm text-(--ink-secondary)">
-        {report.isSample ? "テストユーザー・サンプル" : "あなた"}・{relativeTime(report.createdAt)}
-      </span>
-    </li>
-  );
-}
 
 const EXAMPLES = [
   "入口に階段が3段あって車いすはきつい",
@@ -79,11 +70,6 @@ export default function SpotSheet(props: Props) {
   // 電波待ちの報告があると何度でも入力できてしまっていた
   const todayReport = mine.find((r) => jstDay(r.createdAt) === today);
   const lockedToday = !!todayReport;
-  // 一覧に出す文：サンプルと自分の報告だけ（ほかの人の文はサーバーが見せない）。同じ文は1回だけ
-  const visibleBodies = [...reports]
-    .filter((r) => !r.voter)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .filter((r, i, all) => all.findIndex((x) => x.body === r.body) === i);
   const tallies = tally(reports);
 
   return (
@@ -242,45 +228,48 @@ export default function SpotSheet(props: Props) {
             {tallies.map((t) => (
               <li
                 key={t.key}
-                className="rounded-2xl bg-(--surface-elevated) px-3 py-2 text-base font-bold"
+                className="flex items-center gap-3 rounded-2xl bg-(--surface-elevated) px-3 py-2 text-base font-bold"
               >
+                {/* 項目名は、文字ではなくアイコンで（読み上げ用の名前は、アイコンに付いている） */}
+                <ItemIcon name={t.key} />
                 <span>
-                  {t.key}：{t.status === "split" ? "意見が分かれています" : t.value}
-                </span>
-                {/* 確かさは小さく添える（「確認中」は、まだ順位に使っていない印） */}
-                <span className="block text-sm font-normal text-(--ink-secondary)">
-                  {t.status === "confirmed" && `確定・${t.total}人中${t.agree}人`}
-                  {t.status === "checking" && `確認中・${t.total}人`}
-                  {t.status === "split" && `${t.total}人`}
-                  {t.hasSample && "・サンプルを含む"}
+                  {t.status === "confirmed" && `${t.value}　${t.agree}/${t.total}人`}
+                  {t.status === "checking" && `${t.value}　確認中 ${t.total}/${MIN_VOTERS}`}
+                  {t.status === "split" && `意見が分かれています（${t.total}人）`}
+                  {t.hasSample && <span className="font-normal">・サンプルを含む</span>}
                 </span>
               </li>
             ))}
           </ul>
         )}
-        {visibleBodies.length > 0 && (
-          <div className="mt-3">
-            <h4 className="text-base font-black">報告の文</h4>
-            <ul className="mt-1 space-y-1 text-base">
-              {visibleBodies.slice(0, 2).map((r) => (
-                <ReportLine key={r.id} report={r} />
-              ))}
-            </ul>
-            {/* 古い報告はたたんでおく（画面を短くし、項目のまとめを先に読めるようにする） */}
-            {visibleBodies.length > 2 && (
-              <details className="mt-1">
-                <summary className="min-h-11 cursor-pointer py-2 text-base font-bold">
-                  前の報告をあと{Math.min(visibleBodies.length, 5) - 2}件見る
-                </summary>
-                <ul className="space-y-1 text-base">
-                  {visibleBodies.slice(2, 5).map((r) => (
-                    <ReportLine key={r.id} report={r} />
-                  ))}
-                </ul>
-              </details>
-            )}
-          </div>
-        )}
+        {(() => {
+          // 項目（バリアフリー〜入口）に入らなかった言葉だけを、「ほかの気づき」として出す。
+          // 項目にまとめた内容は上に出ているので、文を全部は出さない。同じ言葉は1回だけ、新しい3件まで
+          const remarks = [...reports]
+            .filter((r) => !r.voter) // ほかの人の報告の文は、サーバーが見せない（いたずら・個人情報対策）
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            .flatMap((r) => extraRemarks(r.body).map((text) => ({ id: r.id, text, r })))
+            .filter((x, i, all) => all.findIndex((y) => y.text === x.text) === i);
+          if (remarks.length === 0) return null;
+          return (
+            // 画面の広いとき（タブレット・パソコン）だけ出す。スマホでは、上の項目だけにして短くする
+            <div className="hidden sm:block">
+              <h4 className="mt-3 text-base font-black">ほかの気づき</h4>
+              <ul className="mt-1 list-disc pl-6 text-base">
+                {remarks.slice(0, SHOWN_REPORTS).map((x) => (
+                  <li key={`${x.id}-${x.text}`}>
+                    {x.text}
+                    {/* デモ用のサンプルだけ、だれが・いつかを出す（本物の報告は、いままでどおり） */}
+                    {x.r.isSample && `（テストユーザー・サンプル：${relativeTime(x.r.createdAt)}）`}
+                  </li>
+                ))}
+              </ul>
+              {remarks.length > SHOWN_REPORTS && (
+                <p className="mt-1 text-sm">ほか{remarks.length - SHOWN_REPORTS}件</p>
+              )}
+            </div>
+          );
+        })()}
         {reports.some((r) => r.voter) && (
           <p className="mt-1 text-sm">
             ほかの人の報告：{reports.filter((r) => r.voter).length}
