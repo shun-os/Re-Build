@@ -9,6 +9,7 @@ import { relativeTime } from "@/lib/relativeTime";
 import type { Shelter } from "@/lib/shelters";
 import { ITEM_KEYS, MIN_VOTERS, tally } from "@/lib/summary";
 import ItemIcon from "./ItemIcon";
+import { extraRemarks } from "@/lib/remarks";
 import { KIND_STYLE } from "./kindStyle";
 import { CoinMint, primaryButton, Sheet, subButton } from "./ui";
 
@@ -241,25 +242,29 @@ export default function SpotSheet(props: Props) {
           </ul>
         )}
         {(() => {
-          // 同じ文は1回だけ出し、新しい3件まで。残りは件数だけ（長くなりすぎないように）
-          const own = [...reports]
+          // 項目（バリアフリー〜入口）に入らなかった言葉だけを、「ほかの気づき」として出す。
+          // 項目にまとめた内容は上に出ているので、文を全部は出さない。同じ言葉は1回だけ、新しい3件まで
+          const remarks = [...reports]
             .filter((r) => !r.voter) // ほかの人の報告の文は、サーバーが見せない（いたずら・個人情報対策）
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-            .filter((r, i, all) => all.findIndex((x) => x.body === r.body) === i);
+            .flatMap((r) => extraRemarks(r.body).map((text) => ({ id: r.id, text, r })))
+            .filter((x, i, all) => all.findIndex((y) => y.text === x.text) === i);
+          if (remarks.length === 0) return null;
           return (
-            // 報告の文の一覧は、画面の広いとき（タブレット・パソコン）だけ出す。スマホでは、上の項目だけにして短くする
+            // 画面の広いとき（タブレット・パソコン）だけ出す。スマホでは、上の項目だけにして短くする
             <div className="hidden sm:block">
-              <ul className="mt-2 list-disc pl-6 text-base">
-                {own.slice(0, SHOWN_REPORTS).map((r) => (
-                  <li key={r.id}>
-                    {r.body}
+              <h4 className="mt-3 text-base font-black">ほかの気づき</h4>
+              <ul className="mt-1 list-disc pl-6 text-base">
+                {remarks.slice(0, SHOWN_REPORTS).map((x) => (
+                  <li key={`${x.id}-${x.text}`}>
+                    {x.text}
                     {/* デモ用のサンプルだけ、だれが・いつかを出す（本物の報告は、いままでどおり） */}
-                    {r.isSample && `（テストユーザー・サンプル：${relativeTime(r.createdAt)}）`}
+                    {x.r.isSample && `（テストユーザー・サンプル：${relativeTime(x.r.createdAt)}）`}
                   </li>
                 ))}
               </ul>
-              {own.length > SHOWN_REPORTS && (
-                <p className="mt-1 text-sm">ほか{own.length - SHOWN_REPORTS}件</p>
+              {remarks.length > SHOWN_REPORTS && (
+                <p className="mt-1 text-sm">ほか{remarks.length - SHOWN_REPORTS}件</p>
               )}
             </div>
           );
