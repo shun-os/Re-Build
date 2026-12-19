@@ -12,6 +12,7 @@
     "check:data": "node scripts/check-adaption-data.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "leaflet": "^1.9.4",
     "next": "15.5.29",
     "react": "19.1.0",

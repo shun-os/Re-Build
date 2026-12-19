@@ -3,7 +3,7 @@
 // "use client" をつけ、読み込み側（ShelterMapLoader）でサーバー側の描画を止めている
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Circle,
   CircleMarker,
@@ -21,6 +21,7 @@ import OfflineNotice from "./OfflineNotice";
 import SpotSheet from "./SpotSheet";
 import TitleScreen from "./TitleScreen";
 import WalkSheet from "./WalkSheet";
+import { checkinStatus } from "@/lib/checkin";
 import { rankShelters, type Condition } from "@/lib/emergency";
 import { directionLabel, distanceMeters, formatDistance, type LatLng } from "@/lib/geo";
 import { loadStore, saveStore, type StoreData, type StoredReport } from "@/lib/localStore";
@@ -29,6 +30,16 @@ import { parseReport, type ReportItems } from "@/lib/parseReport";
 import { requestParse } from "@/lib/requestParse";
 import { assignRegions, isCoinSpot, regionCenter } from "@/lib/regions";
 import { SAMPLE_REPORTS } from "@/lib/sampleReports";
+import {
+  fetchSharedReports,
+  loadPending,
+  loadSharedCache,
+  logSharingSetup,
+  savePending,
+  sendReport,
+  SHARING_ENABLED,
+  type SharedReport,
+} from "@/lib/sharedReports";
 import type { Shelter } from "@/lib/shelters";
 import { summarize } from "@/lib/summary";
 import { countThisWeek, loadRoutes, saveRoutes } from "@/lib/walk";
@@ -140,11 +151,95 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
   const regions = useMemo(() => assignRegions(coinShelters), [coinShelters]);
   // チェックインと報告。この部品は、ブラウザでだけ動くので、最初から localStorage を読める
   const [store, setStore] = useState<StoreData>(() => loadStore());
+  // 送るときに、いちばん新しい報告（AI の答えに置きかわったあと）を読むため
+  const storeRef = useRef(store);
+  storeRef.current = store;
 
   function update(next: StoreData) {
+    storeRef.current = next;
     setStore(next);
     saveStore(next);
   }
+  // みんなの報告（共有のスイッチが入っているときだけ）。電波がないときは、前回読んだ分を見せる
+  const [shared, setShared] = useState<SharedReport[]>(() =>
+    SHARING_ENABLED ? loadSharedCache() : [],
+  );
+
+  function patchReport(id: string, patch: Partial<StoredReport>) {
+    setStore((prev) => {
+      const next = {
+        ...prev,
+        reports: prev.reports.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+      };
+      storeRef.current = next;
+      saveStore(next);
+      return next;
+    });
+  }
+
+  // 報告を1件送る。電波がないときは「あとで送る」に入れる
+  // 送信中の報告（電波が戻る合図が重なっても、同じ報告を2回送らない）
+  const sendingRef = useRef(new Set<string>());
+  const syncingRef = useRef({ running: false, again: false });
+  async function share(id: string, onSite: boolean) {
+    const report = storeRef.current.reports.find((r) => r.id === id);
+    if (!report || report.isSample || report.remoteId) return;
+    if (sendingRef.current.has(id)) return;
+    sendingRef.current.add(id);
+    try {
+      await shareOnce(report, onSite);
+    } finally {
+      sendingRef.current.delete(id);
+    }
+  }
+  async function shareOnce(report: StoredReport, onSite: boolean) {
+    const id = report.id;
+    patchReport(id, { shareStatus: "sending" });
+    const result = await sendReport(report, onSite);
+    const rest = loadPending().filter((p) => p.id !== id);
+    if (result.status === "shared") {
+      savePending(rest);
+      patchReport(id, { shareStatus: "shared", remoteId: result.remoteId });
+      const fresh = await fetchSharedReports();
+      if (fresh) setShared(fresh);
+    } else if (result.status === "duplicate") {
+      savePending(rest);
+      patchReport(id, { shareStatus: "duplicate" });
+    } else {
+      savePending([...rest, { id, onSite }]);
+      patchReport(id, { shareStatus: "pending" });
+    }
+  }
+
+  // 開いたとき・電波が戻ったとき：みんなの報告を読み直し、送れていない報告を送り直す
+  useEffect(() => {
+    logSharingSetup();
+    if (!SHARING_ENABLED) return;
+    // 同時に1つだけ動かす。動いている間に合図が来たら、終わったあとにもう1回やる（合図を取りこぼさない）
+    async function sync() {
+      const s = syncingRef.current;
+      if (s.running) {
+        s.again = true;
+        return;
+      }
+      s.running = true;
+      try {
+        do {
+          s.again = false;
+          const fresh = await fetchSharedReports();
+          if (fresh) setShared(fresh);
+          for (const p of loadPending()) await share(p.id, p.onSite);
+        } while (s.again);
+      } finally {
+        s.running = false;
+      }
+    }
+    void sync();
+    window.addEventListener("online", sync);
+    return () => window.removeEventListener("online", sync);
+    // 開いたときに1回だけ登録する（share は storeRef から最新を読む）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const selected = shelters.find((s) => s.id === selectedId) ?? null;
   function checkin(shelterId: string) {
@@ -163,7 +258,14 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
       createdAt: new Date().toISOString(),
     };
     update({ ...store, reports: [...store.reports, report] });
-    void replaceWithAi(report.id, body);
+    // 「現地で刻印した」印は、GPS の現在地が避難所の近く（200m以内）のときだけ付ける。
+    // デモで動かした現在地（歩いて近づく・新宿駅）では付けない
+    const shelter = shelters.find((s) => s.id === shelterId);
+    const onSite = position?.source === "gps" && !!shelter && checkinStatus(position, shelter).ok;
+    // AI の整理を待ってから送る（簡易ルールより正確な項目を共有するため）
+    void replaceWithAi(report.id, body).then(() => {
+      if (SHARING_ENABLED) void share(report.id, onSite);
+    });
     return report;
   }
 
@@ -177,15 +279,22 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
         ...prev,
         reports: prev.reports.map((r) => (r.id === reportId ? { ...r, ...ai } : r)),
       };
+      storeRef.current = next;
       saveStore(next);
       return next;
     });
   }
 
   // 避難所ごとの「集まった項目」。災害モードの点数に使う
+  // 自分の報告（この端末）と、みんなの報告を合わせる。自分が送った分は、二重に数えない
+  const mine = new Set(store.reports.map((r) => r.remoteId).filter(Boolean));
+  const allReports: StoredReport[] = [
+    ...store.reports,
+    ...shared.filter((r) => !mine.has(r.remoteId)),
+  ];
   const itemsById: Record<string, ReportItems> = {};
-  for (const id of new Set(store.reports.map((r) => r.shelterId))) {
-    itemsById[id] = summarize(store.reports.filter((r) => r.shelterId === id));
+  for (const id of new Set(allReports.map((r) => r.shelterId))) {
+    itemsById[id] = summarize(allReports.filter((r) => r.shelterId === id));
   }
   const candidates = position ? rankShelters(position, shelters, itemsById, conditions) : [];
 
@@ -582,7 +691,8 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
           region={regions[selected.id]}
           position={position}
           mintedAt={store.checkins[selected.id]}
-          reports={store.reports.filter((r) => r.shelterId === selected.id)}
+          reports={allReports.filter((r) => r.shelterId === selected.id)}
+          sharing={SHARING_ENABLED}
           onMint={() => checkin(selected.id)}
           onReport={(body) => addReport(selected.id, body)}
           onSetGoal={() => setGoal(selected)}
