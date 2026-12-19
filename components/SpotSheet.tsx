@@ -48,6 +48,19 @@ export default function SpotSheet(props: Props) {
   // 保存した報告を毎回探す（AI の答えで置きかわったら、表示も変わる）
   const saved = reports.find((r) => r.id === savedId);
   const status = position ? checkinStatus(position, shelter) : null;
+  // 今日（日本時間）、この避難所へ共有ずみなら、続きの入力を止める（共有は1日1回。何件も端末に溜めない）
+  const jstDay = (iso: string) =>
+    new Date(iso).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" });
+  const today = jstDay(new Date().toISOString());
+  const lockedToday =
+    props.sharing &&
+    reports.some(
+      (r) =>
+        !r.voter &&
+        !r.isSample &&
+        (r.shareStatus === "shared" || r.shareStatus === "duplicate") &&
+        jstDay(r.createdAt) === today,
+    );
   const tallies = tally(reports);
 
   return (
@@ -124,6 +137,7 @@ export default function SpotSheet(props: Props) {
                   key={t}
                   type="button"
                   aria-pressed={picked}
+                  disabled={lockedToday}
                   onClick={() => {
                     const next = picked
                       ? parts.filter((p) => p !== t)
@@ -148,6 +162,7 @@ export default function SpotSheet(props: Props) {
             aria-describedby="report-note"
             value={body}
             onChange={(e) => setBody(e.target.value)}
+            disabled={lockedToday}
             maxLength={MAX_LENGTH}
             rows={3}
             placeholder="例：入口は東門。段差なしで入れた"
@@ -157,7 +172,7 @@ export default function SpotSheet(props: Props) {
             名前や電話番号など、個人の情報は書かないでください。
           </p>
           {/* いまは簡易ルールで整理する。AIにつなぐまで「AI」とは書かない */}
-          <button type="submit" className={primaryButton} disabled={!body.trim()}>
+          <button type="submit" className={primaryButton} disabled={!body.trim() || lockedToday}>
             項目に整理する
           </button>
           {saved && (
@@ -172,6 +187,11 @@ export default function SpotSheet(props: Props) {
               {props.sharing && saved.shareStatus && saved.shareStatus !== "duplicate" && (
                 <span className="mt-1 block font-normal">{SHARE_LABEL[saved.shareStatus]}</span>
               )}
+            </p>
+          )}
+          {lockedToday && saved?.shareStatus !== "duplicate" && (
+            <p role="status" className="rounded-2xl bg-(--brand-soft) p-3 text-base font-bold">
+              今日は、この避難所への共有ずみです。続きの報告は、明日できます。
             </p>
           )}
           {/* 1日1回の制限で共有できなかったとき。見落とさないよう、目立つ枠で出す。
@@ -213,6 +233,8 @@ export default function SpotSheet(props: Props) {
           {[...reports]
             .filter((r) => !r.voter) // ほかの人の報告の文は、サーバーが見せない（いたずら・個人情報対策）
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+            // 同じ文は1回だけ出す（制限の前に溜まった重複を、一覧で見せない）
+            .filter((r, i, all) => all.findIndex((x) => x.body === r.body) === i)
             .slice(0, 5)
             .map((r) => (
               <li key={r.id}>
