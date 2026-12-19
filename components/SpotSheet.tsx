@@ -9,7 +9,7 @@ import { relativeTime } from "@/lib/relativeTime";
 import type { Shelter } from "@/lib/shelters";
 import { ITEM_KEYS, tally } from "@/lib/summary";
 import { KIND_STYLE } from "./kindStyle";
-import { CoinIcon, primaryButton, Sheet, subButton } from "./ui";
+import { CoinMint, primaryButton, Sheet, subButton } from "./ui";
 
 type Props = {
   shelter: Shelter;
@@ -44,6 +44,7 @@ const EXAMPLES = [
 
 export default function SpotSheet(props: Props) {
   const { shelter, region, position, mintedAt, reports } = props;
+  const [celebrate, setCelebrate] = useState(false); // 刻印した直後だけ、アニメーションを出す
   const [body, setBody] = useState("");
   const [savedId, setSavedId] = useState<string | null>(null);
   // 保存した報告を毎回探す（AI の答えで置きかわったら、表示も変わる）
@@ -78,7 +79,7 @@ export default function SpotSheet(props: Props) {
       <div className="flex flex-col items-center gap-1 text-center">
         {region ? (
           <>
-            <CoinIcon region={region.id} minted={!!mintedAt} size={140} />
+            <CoinMint region={region.id} minted={!!mintedAt} celebrate={celebrate} size={140} />
             <p className="text-lg font-black">{region.coin}</p>
           </>
         ) : (
@@ -101,7 +102,10 @@ export default function SpotSheet(props: Props) {
             type="button"
             className={primaryButton}
             disabled={!status?.ok}
-            onClick={props.onMint}
+            onClick={() => {
+              setCelebrate(true);
+              props.onMint();
+            }}
           >
             {region ? "ご当地コインを刻印する" : "チェックインする"}
           </button>

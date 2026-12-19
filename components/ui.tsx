@@ -28,6 +28,53 @@ export function CoinIcon({
   );
 }
 
+// 刻印した瞬間のアニメーション。刻印前のコインが回って消え、刻印後のコインが跳ねて出る。
+// 動きは app/globals.css の .coin-mint。「動きを減らす」設定の端末では、動かさずに切りかえる
+const SPARKS = [0, 45, 90, 135, 180, 225, 270, 315];
+
+export function CoinMint({
+  region,
+  minted,
+  celebrate,
+  size = 140,
+}: {
+  region: RegionId;
+  minted: boolean;
+  celebrate: boolean; // 今、刻印したとき（開きなおしたときは false）
+  size?: number;
+}) {
+  if (!celebrate) return <CoinIcon region={region} minted={minted} size={size} />;
+  return (
+    <span className="coin-mint" style={{ width: size, height: size }}>
+      <span className="coin-ring" aria-hidden="true" />
+      {SPARKS.map((angle) => (
+        <span
+          key={angle}
+          className="coin-spark"
+          aria-hidden="true"
+          style={{ "--a": `${angle}deg` } as React.CSSProperties}
+        />
+      ))}
+      {/* eslint-disable @next/next/no-img-element */}
+      <img
+        className="coin-mint-before"
+        src={`/coins/coin-${region}-before.svg`}
+        alt=""
+        width={size}
+        height={size}
+      />
+      <img
+        className="coin-mint-after"
+        src={`/coins/coin-${region}-after.svg`}
+        alt="刻印ずみのコイン"
+        width={size}
+        height={size}
+      />
+      {/* eslint-enable @next/next/no-img-element */}
+    </span>
+  );
+}
+
 export function Sheet({
   title,
   onClose,
