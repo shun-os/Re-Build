@@ -42,13 +42,14 @@ const PARSER_NAME: Record<string, string> = {
   adaption: "AI・学習したモデル",
 };
 
-const EXAMPLES = [
-  "入口に階段が3段あって車いすはきつい",
-  "スロープがあって車いすでも入れた",
-  "トイレは和式しかなかった",
-  "多目的トイレがあった",
-  "犬は入れないと張り紙があった",
-  "夜は周りが暗い",
+// ボタンは短い言葉で2〜3行に収め、押すと AI が整理しやすい文を入力欄へ入れる
+const EXAMPLES: { label: string; text: string }[] = [
+  { label: "階段あり", text: "入口に階段が3段あって車いすはきつい" },
+  { label: "スロープあり", text: "スロープがあって車いすでも入れた" },
+  { label: "和式のみ", text: "トイレは和式しかなかった" },
+  { label: "多目的トイレあり", text: "多目的トイレがあった" },
+  { label: "ペット不可", text: "犬は入れないと張り紙があった" },
+  { label: "夜が暗い", text: "夜は周りが暗い" },
 ];
 
 export default function SpotSheet(props: Props) {
@@ -71,10 +72,13 @@ export default function SpotSheet(props: Props) {
   const todayReport = mine.find((r) => jstDay(r.createdAt) === today);
   const lockedToday = !!todayReport;
   const tallies = tally(reports);
+  const todayItemKeys = todayReport
+    ? ITEM_KEYS.filter((k) => todayReport.items[k] !== undefined)
+    : [];
 
   return (
     <Sheet title={shelter.name} onClose={props.onClose}>
-      <p className="text-base text-(--ink-secondary)">
+      <p className="text-sm font-bold text-(--ink-secondary)">
         {KIND_STYLE[shelter.kind].label}
         {shelter.address && `・${shelter.address}`}
         {position &&
@@ -83,16 +87,24 @@ export default function SpotSheet(props: Props) {
           `・${directionLabel(position, shelter)}へ ${formatDistance(status.meters)}（直線・徒歩約${walkMinutes(status.meters)}分）`}
       </p>
 
-      <div className="flex flex-col items-center gap-1 text-center">
+      {/* コインの主役カード（ミント背景で囲み、刻印状態はバッジで一目で分かるように） */}
+      <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-(--border-subtle) bg-(--surface-base) px-3 py-3 text-center">
         {region ? (
           <>
-            <CoinMint region={region.id} minted={!!mintedAt} celebrate={celebrate} size={140} />
-            <p className="text-lg font-black">{region.coin}</p>
+            <CoinMint region={region.id} minted={!!mintedAt} celebrate={celebrate} size={112} />
+            <p className="text-base font-black">{region.coin}</p>
           </>
         ) : (
           <p className="text-base font-bold">ご当地コインは、新宿区の避難所だけです</p>
         )}
-        <p className="text-base text-(--ink-secondary)" role="status">
+        <p
+          role="status"
+          className={`rounded-full px-3 py-0.5 text-sm font-bold ${
+            mintedAt || status?.ok
+              ? "bg-(--brand-soft) text-(--brand-primary-depth)"
+              : "bg-white text-(--ink-secondary)"
+          }`}
+        >
           {mintedAt
             ? `${region ? "刻印" : "チェックイン"}しました（${new Date(mintedAt).toLocaleDateString("ja-JP")}）`
             : !status
@@ -104,7 +116,7 @@ export default function SpotSheet(props: Props) {
       </div>
 
       {!mintedAt && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <button
             type="button"
             className={primaryButton}
@@ -119,16 +131,23 @@ export default function SpotSheet(props: Props) {
           <button type="button" className={subButton} onClick={props.onSetGoal}>
             この避難所を目的地にする
           </button>
-          <button type="button" className={subButton} onClick={props.onMoveHere}>
+          {/* デモ用ボタンは点線枠にして本番ボタンと区別しやすくする */}
+          <button
+            type="button"
+            onClick={props.onMoveHere}
+            className="min-h-11 w-full rounded-2xl border-2 border-dashed border-(--border-subtle) bg-white px-4 py-2 text-base font-bold text-(--ink-secondary) transition active:scale-[0.98]"
+          >
             歩いて近づく（デモ）
           </button>
-          <p className="text-center text-sm">移動中は画面を見なくてOK。着いたら開いてください。</p>
+          <p className="text-center text-xs font-bold text-(--ink-secondary)">
+            移動中は画面を見なくてOK。着いたら開いてください。
+          </p>
         </div>
       )}
 
       {mintedAt && !lockedToday && (
         <form
-          className="space-y-3"
+          className="space-y-2.5"
           onSubmit={(e) => {
             e.preventDefault();
             if (!body.trim()) return;
@@ -136,34 +155,40 @@ export default function SpotSheet(props: Props) {
             setBody("");
           }}
         >
-          <label htmlFor="report-body" className="block text-lg font-black">
-            気づいたことを一言報告
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {EXAMPLES.map((t) => {
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="report-body" className="text-base font-black">
+              気づいたことを一言報告
+            </label>
+            <span className="text-xs font-bold text-(--ink-secondary) tabular-nums">
+              {body.length} / {MAX_LENGTH}文字
+            </span>
+          </div>
+          {/* 短いラベルのチップで2〜3行に収め、すぐ下の入力欄が画面内に見えるようにする */}
+          <div className="flex flex-wrap gap-1.5">
+            {EXAMPLES.map((ex) => {
               // 入力欄に入っている文は「選択中」。もう一度押すと外れる（同じ文が2回入らない）
               const parts = body.split("。");
-              const picked = parts.includes(t);
+              const picked = parts.includes(ex.text);
               return (
                 <button
-                  key={t}
+                  key={ex.text}
                   type="button"
                   aria-pressed={picked}
                   onClick={() => {
                     const next = picked
-                      ? parts.filter((p) => p !== t)
-                      : [...parts.filter(Boolean), t];
+                      ? parts.filter((p) => p !== ex.text)
+                      : [...parts.filter(Boolean), ex.text];
                     setBody(next.join("。").slice(0, MAX_LENGTH));
                   }}
-                  className={`min-h-11 rounded-full border px-4 text-base font-bold ${
+                  className={`min-h-10 rounded-full border px-3 text-sm font-bold transition active:scale-[0.97] ${
                     picked
                       ? "border-(--brand-primary-depth) bg-(--brand-primary-depth) text-white"
-                      : "border-(--border-subtle) bg-(--surface-base)"
+                      : "border-(--border-subtle) bg-(--surface-base) text-(--ink-primary)"
                   }`}
                 >
                   {/* 色だけに頼らず、印でも分かるようにする */}
                   {picked && "✓ "}
-                  {t}
+                  {ex.label}
                 </button>
               );
             })}
@@ -174,14 +199,14 @@ export default function SpotSheet(props: Props) {
             value={body}
             onChange={(e) => setBody(e.target.value)}
             maxLength={MAX_LENGTH}
-            rows={3}
+            rows={2}
             placeholder="例：入口は東門。段差なしで入れた"
-            className="w-full rounded-2xl border-2 border-(--border-subtle) bg-(--surface-base) p-3 text-lg"
+            className="w-full rounded-2xl border-2 border-(--border-subtle) bg-(--surface-base) p-3 text-base"
           />
-          <p id="report-note" className="text-base font-bold">
+          <p id="report-note" className="text-sm font-bold text-(--ink-primary)">
             名前や電話番号など、個人の情報は書かないでください。
           </p>
-          <p className="text-sm">
+          <p className="text-xs text-(--ink-secondary)">
             整理のために、報告の文を外部のAIサービス（Adaption）に送ることがあります。
           </p>
           {/* いまは簡易ルールで整理する。AIにつなぐまで「AI」とは書かない */}
@@ -193,22 +218,46 @@ export default function SpotSheet(props: Props) {
 
       {/* 今日の報告がすんだら、入力欄の代わりにこの枠だけを出す（入力欄を残すと、また送れると思ってしまう） */}
       {mintedAt && todayReport && (
-        <div role="status" className="space-y-2 rounded-2xl bg-(--brand-soft) p-4 text-base">
-          <p className="text-lg font-black">✓ 今日の報告はすみました</p>
-          <p className="font-bold">「{todayReport.body}」</p>
-          <p>
-            {Object.keys(todayReport.items).length === 0
-              ? "項目は見つかりませんでした。"
-              : `整理しました（${PARSER_NAME[todayReport.parser] ?? "AI"}）：${ITEM_KEYS.filter(
-                  (k) => todayReport.items[k] !== undefined,
-                )
-                  .map((k) => `${k}：${todayReport.items[k]}`)
-                  .join("、")}`}
+        <div
+          role="status"
+          className="space-y-2.5 rounded-2xl border border-(--border-subtle) bg-(--brand-soft) p-4 text-base"
+        >
+          <p className="text-base font-black text-(--brand-primary-depth)">
+            ✓ 今日の報告はすみました
           </p>
-          {props.sharing && todayReport.shareStatus && todayReport.shareStatus !== "duplicate" && (
-            <p>{SHARE_LABEL[todayReport.shareStatus]}</p>
+          <p className="text-sm font-bold text-(--ink-primary)">「{todayReport.body}」</p>
+          {todayItemKeys.length === 0 ? (
+            <p className="text-sm text-(--ink-secondary)">項目は見つかりませんでした。</p>
+          ) : (
+            <div className="space-y-1.5">
+              <p className="text-xs font-bold text-(--brand-primary-depth)">
+                整理しました（{PARSER_NAME[todayReport.parser] ?? "AI"}）
+              </p>
+              <ul className="flex flex-wrap gap-1.5">
+                {todayItemKeys.map((k) => (
+                  <li
+                    key={k}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-(--border-subtle) bg-white px-3 py-1 text-sm font-black text-(--ink-primary)"
+                  >
+                    <span className="text-(--brand-primary-depth)">
+                      <ItemIcon name={k} size={18} />
+                    </span>
+                    <span>
+                      {k}：{todayReport.items[k]}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
-          <p className="text-sm">この避難所には、明日また報告できます（1日1回）。</p>
+          {props.sharing && todayReport.shareStatus && todayReport.shareStatus !== "duplicate" && (
+            <p className="text-sm font-bold text-(--ink-primary)">
+              {SHARE_LABEL[todayReport.shareStatus]}
+            </p>
+          )}
+          <p className="text-xs text-(--ink-secondary)">
+            この避難所には、明日また報告できます（1日1回）。
+          </p>
         </div>
       )}
       {/* 別の端末・アカウントで先に共有されていて、データベースの「1日1回」で止まったとき */}
@@ -223,11 +272,11 @@ export default function SpotSheet(props: Props) {
       )}
 
       <div>
-        <h3 className="text-lg font-black">集まった情報</h3>
+        <h3 className="text-base font-black">集まった情報</h3>
         {tallies.length === 0 ? (
-          <p className="text-base">まだ報告がありません。</p>
+          <p className="mt-1 text-sm text-(--ink-secondary)">まだ報告がありません。</p>
         ) : (
-          <ul className="mt-1 space-y-2">
+          <ul className="mt-1.5 space-y-2">
             {tallies.map((t) => (
               <li
                 key={t.key}
@@ -274,12 +323,12 @@ export default function SpotSheet(props: Props) {
           );
         })()}
         {reports.some((r) => r.voter) && (
-          <p className="mt-1 text-sm">
+          <p className="mt-2 text-xs text-(--ink-secondary)">
             ほかの人の報告：{reports.filter((r) => r.voter).length}
             件（文は表示せず、上の項目にまとめています）
           </p>
         )}
-        <p className="mt-2 text-sm">
+        <p className="mt-3 rounded-2xl border border-(--border-subtle) bg-(--surface-base) p-3 text-xs leading-relaxed text-(--ink-secondary)">
           {props.sharing
             ? "コインはこの端末の中にだけ保存します。報告の文と整理した項目は、みんなと共有します（1つの避難所に1日1回）。整理のために、報告の文を外部のAIサービス（Adaption）に送ることがあります。位置情報は送りません。"
             : "チェックと報告は、この端末の中にだけ保存します（デモ）。整理のために、報告の文だけをサーバーに送ります（外部のAIサービス（Adaption）に送ることがあります）。位置情報は送りません。"}
