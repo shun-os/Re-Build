@@ -8,6 +8,7 @@ import type { Region } from "@/lib/regions";
 import { relativeTime } from "@/lib/relativeTime";
 import type { Shelter } from "@/lib/shelters";
 import { ITEM_KEYS, MIN_VOTERS, tally } from "@/lib/summary";
+import ItemIcon from "./ItemIcon";
 import { KIND_STYLE } from "./kindStyle";
 import { CoinMint, primaryButton, Sheet, subButton } from "./ui";
 
@@ -225,12 +226,16 @@ export default function SpotSheet(props: Props) {
             {tallies.map((t) => (
               <li
                 key={t.key}
-                className="rounded-2xl bg-(--surface-elevated) px-3 py-2 text-base font-bold"
+                className="flex items-center gap-3 rounded-2xl bg-(--surface-elevated) px-3 py-2 text-base font-bold"
               >
-                {t.status === "confirmed" && `${t.key}：${t.value}（${t.total}人中${t.agree}人）`}
-                {t.status === "checking" && `${t.key}：${t.value}　確認中 ${t.total}/${MIN_VOTERS}`}
-                {t.status === "split" && `${t.key}：意見が分かれています（${t.total}人）`}
-                {t.hasSample && <span className="font-normal">・サンプルを含む</span>}
+                {/* 項目名は、文字ではなくアイコンで（読み上げ用の名前は、アイコンに付いている） */}
+                <ItemIcon name={t.key} />
+                <span>
+                  {t.status === "confirmed" && `${t.value}　${t.agree}/${t.total}人`}
+                  {t.status === "checking" && `${t.value}　確認中 ${t.total}/${MIN_VOTERS}`}
+                  {t.status === "split" && `意見が分かれています（${t.total}人）`}
+                  {t.hasSample && <span className="font-normal">・サンプルを含む</span>}
+                </span>
               </li>
             ))}
           </ul>
@@ -242,7 +247,8 @@ export default function SpotSheet(props: Props) {
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
             .filter((r, i, all) => all.findIndex((x) => x.body === r.body) === i);
           return (
-            <>
+            // 報告の文の一覧は、画面の広いとき（タブレット・パソコン）だけ出す。スマホでは、上の項目だけにして短くする
+            <div className="hidden sm:block">
               <ul className="mt-2 list-disc pl-6 text-base">
                 {own.slice(0, SHOWN_REPORTS).map((r) => (
                   <li key={r.id}>
@@ -255,7 +261,7 @@ export default function SpotSheet(props: Props) {
               {own.length > SHOWN_REPORTS && (
                 <p className="mt-1 text-sm">ほか{own.length - SHOWN_REPORTS}件</p>
               )}
-            </>
+            </div>
           );
         })()}
         {reports.some((r) => r.voter) && (
