@@ -198,16 +198,22 @@ export default function SpotSheet(props: Props) {
         )}
         <ul className="mt-2 list-disc pl-6 text-base">
           {[...reports]
+            .filter((r) => !r.voter) // ほかの人の報告の文は、サーバーが見せない（いたずら・個人情報対策）
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
             .slice(0, 5)
             .map((r) => (
               <li key={r.id}>
                 {r.body}
                 {r.isSample && "（サンプル）"}
-                {r.voter && "（みんなの報告）"}
               </li>
             ))}
         </ul>
+        {reports.some((r) => r.voter) && (
+          <p className="mt-1 text-sm">
+            ほかの人の報告：{reports.filter((r) => r.voter).length}
+            件（文は表示せず、上の項目にまとめています）
+          </p>
+        )}
         <p className="mt-2 text-sm">
           {props.sharing
             ? "コインはこの端末の中にだけ保存します。報告の文と整理した項目は、みんなと共有します（1つの避難所に1日1回）。位置情報は送りません。"

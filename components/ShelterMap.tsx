@@ -178,9 +178,22 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
   }
 
   // 報告を1件送る。電波がないときは「あとで送る」に入れる
+  // 送信中の報告（電波が戻る合図が重なっても、同じ報告を2回送らない）
+  const sendingRef = useRef(new Set<string>());
+  const syncingRef = useRef({ running: false, again: false });
   async function share(id: string, onSite: boolean) {
     const report = storeRef.current.reports.find((r) => r.id === id);
     if (!report || report.isSample || report.remoteId) return;
+    if (sendingRef.current.has(id)) return;
+    sendingRef.current.add(id);
+    try {
+      await shareOnce(report, onSite);
+    } finally {
+      sendingRef.current.delete(id);
+    }
+  }
+  async function shareOnce(report: StoredReport, onSite: boolean) {
+    const id = report.id;
     patchReport(id, { shareStatus: "sending" });
     const result = await sendReport(report, onSite);
     const rest = loadPending().filter((p) => p.id !== id);
@@ -202,10 +215,24 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
   useEffect(() => {
     logSharingSetup();
     if (!SHARING_ENABLED) return;
+    // 同時に1つだけ動かす。動いている間に合図が来たら、終わったあとにもう1回やる（合図を取りこぼさない）
     async function sync() {
-      const fresh = await fetchSharedReports();
-      if (fresh) setShared(fresh);
-      for (const p of loadPending()) await share(p.id, p.onSite);
+      const s = syncingRef.current;
+      if (s.running) {
+        s.again = true;
+        return;
+      }
+      s.running = true;
+      try {
+        do {
+          s.again = false;
+          const fresh = await fetchSharedReports();
+          if (fresh) setShared(fresh);
+          for (const p of loadPending()) await share(p.id, p.onSite);
+        } while (s.again);
+      } finally {
+        s.running = false;
+      }
     }
     void sync();
     window.addEventListener("online", sync);
