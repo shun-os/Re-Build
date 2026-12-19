@@ -181,6 +181,7 @@ type SettingsProps = {
   onStation: () => void;
   onGps: () => void;
   onReset: () => void;
+  onNewAccount?: () => void; // テスト用。出すときだけ渡す
   onTitle: () => void;
   onClose: () => void;
 };
@@ -241,6 +242,17 @@ export function SettingsSheet(p: SettingsProps) {
       <button type="button" className={subButton} onClick={p.onTitle}>
         タイトル画面をもう一度見る
       </button>
+      {p.onNewAccount && (
+        <div className="rounded-2xl border-2 border-dashed border-(--border-subtle) p-3">
+          <p className="text-sm font-black">テスト用</p>
+          <p className="text-sm">
+            別の人として報告を送れるようにします（多数決の確認用）。前の報告は、ほかの人の報告になります。
+          </p>
+          <button type="button" className={`${subButton} mt-2`} onClick={p.onNewAccount}>
+            新しい匿名アカウントにする
+          </button>
+        </div>
+      )}
       <button type="button" className={`${subButton} text-[#c8281d]`} onClick={p.onReset}>
         コイン・報告データを初期化する
       </button>

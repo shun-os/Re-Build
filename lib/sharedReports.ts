@@ -16,6 +16,10 @@ const KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
 export const SHARING_ENABLED =
   process.env.NEXT_PUBLIC_SHARED_REPORTS === "on" && !!SUPABASE_URL && !!KEY;
 
+// テスト用の道具（別の人として送る）を出すか。NEXT_PUBLIC_TEST_TOOLS=on のときだけ。
+// デモの本番の前に、必ず off に戻す（ふつうの利用者には見せない）
+export const TEST_TOOLS_ENABLED = SHARING_ENABLED && process.env.NEXT_PUBLIC_TEST_TOOLS === "on";
+
 // コンソールに記録を残す（開発者ツールの「Console」で見る）。キーの中身は出さない
 function log(message: string, detail?: unknown) {
   if (detail === undefined) console.info(`[SafeLink共有] ${message}`);
@@ -185,4 +189,25 @@ export function savePending(list: Pending[]) {
   try {
     window.localStorage.setItem(PENDING_KEY, JSON.stringify(list));
   } catch {}
+}
+
+// テスト用：いまの匿名アカウントからログアウトし、次に送るときに新しい匿名アカウントを作らせる。
+// 古いアカウントの報告はサーバーに残り、「ほかの人の報告」として数えられる（多数決を1台で試すため）。
+// データベースの決まり（1日1回・文は読めない）は変えない
+export async function switchToNewAccount(): Promise<boolean> {
+  const supabase = getClient();
+  if (!supabase || !TEST_TOOLS_ENABLED) return false;
+  try {
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) {
+      log("アカウントの切りかえに失敗しました", error);
+      return false;
+    }
+    savePending([]);
+    log("新しい匿名アカウントに切りかえました（次に送るときに作られます）");
+    return true;
+  } catch (e) {
+    log("アカウントの切りかえに失敗しました", e);
+    return false;
+  }
 }

@@ -320,6 +320,7 @@ supabase/migrations/        テーブルと関数の定義（これから）
 | --- | --- | --- |
 | NEXT_PUBLIC_SUPABASE_URL | Supabase の場所 | .env.local、Vercel |
 | NEXT_PUBLIC_SUPABASE_ANON_KEY | 画面から使う公開用のキー | .env.local、Vercel |
+| NEXT_PUBLIC_TEST_TOOLS | on のときだけ、せっていに「新しい匿名アカウントにする」（テスト用）を出す。共有がオンのときだけ効く。デモの本番では必ずオフ | Vercel（テストのときだけ） |
 | NEXT_PUBLIC_SHARED_REPORTS | on のときだけ、報告をみんなと共有する。空ならオフ（今の公開版と同じ） | .env.local、Vercel（まず Preview だけ） |
 | ADAPTION_MODEL_ENDPOINT | 学習したモデルの呼び出し先（今は呼べない） | サーバー側だけ |
 | ADAPTION_API_KEY | Adaption のキー | サーバー側だけ |

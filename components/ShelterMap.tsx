@@ -38,6 +38,8 @@ import {
   savePending,
   sendReport,
   SHARING_ENABLED,
+  switchToNewAccount,
+  TEST_TOOLS_ENABLED,
   type SharedReport,
 } from "@/lib/sharedReports";
 import type { Shelter } from "@/lib/shelters";
@@ -660,6 +662,22 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
             locate();
             setTab(null);
           }}
+          onNewAccount={
+            TEST_TOOLS_ENABLED
+              ? async () => {
+                  if (!window.confirm("別の人として送れるようにします。よいですか？")) return;
+                  if (!(await switchToNewAccount())) return;
+                  // 共有ずみの自分の報告は、ほかの人の報告として読み直す（二重に数えない）
+                  update({
+                    ...storeRef.current,
+                    reports: storeRef.current.reports.filter((r) => !r.remoteId),
+                  });
+                  const fresh = await fetchSharedReports();
+                  if (fresh) setShared(fresh);
+                  setTab(null);
+                }
+              : undefined
+          }
           onReset={() => {
             if (window.confirm("コインと報告をすべて消します。よいですか？")) {
               update({ checkins: {}, reports: [] });
