@@ -7,7 +7,7 @@ import type { StoredReport } from "@/lib/localStore";
 import type { Region } from "@/lib/regions";
 import { relativeTime } from "@/lib/relativeTime";
 import type { Shelter } from "@/lib/shelters";
-import { ITEM_KEYS, tally } from "@/lib/summary";
+import { ITEM_KEYS, MIN_VOTERS, tally } from "@/lib/summary";
 import { KIND_STYLE } from "./kindStyle";
 import { CoinMint, primaryButton, Sheet, subButton } from "./ui";
 
@@ -26,6 +26,7 @@ type Props = {
 };
 
 const MAX_LENGTH = 200;
+const SHOWN_REPORTS = 3; // 報告の一覧に出す件数
 // 共有の結果。色ではなく文で伝える
 const SHARE_LABEL: Record<NonNullable<StoredReport["shareStatus"]>, string> = {
   sending: "みんなに共有しています…",
@@ -227,28 +228,36 @@ export default function SpotSheet(props: Props) {
                 className="rounded-2xl bg-(--surface-elevated) px-3 py-2 text-base font-bold"
               >
                 {t.status === "confirmed" && `${t.key}：${t.value}（${t.total}人中${t.agree}人）`}
-                {t.status === "checking" && `${t.key}：${t.value}（確認中・${t.total}人）`}
+                {t.status === "checking" && `${t.key}：${t.value}　確認中 ${t.total}/${MIN_VOTERS}`}
                 {t.status === "split" && `${t.key}：意見が分かれています（${t.total}人）`}
                 {t.hasSample && <span className="font-normal">・サンプルを含む</span>}
               </li>
             ))}
           </ul>
         )}
-        <ul className="mt-2 list-disc pl-6 text-base">
-          {[...reports]
+        {(() => {
+          // 同じ文は1回だけ出し、新しい3件まで。残りは件数だけ（長くなりすぎないように）
+          const own = [...reports]
             .filter((r) => !r.voter) // ほかの人の報告の文は、サーバーが見せない（いたずら・個人情報対策）
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-            // 同じ文は1回だけ出す（制限の前に溜まった重複を、一覧で見せない）
-            .filter((r, i, all) => all.findIndex((x) => x.body === r.body) === i)
-            .slice(0, 5)
-            .map((r) => (
-              <li key={r.id}>
-                {r.body}
-                {/* デモ用のサンプルだけ、だれが・いつかを出す（本物の報告は、いままでどおり） */}
-                {r.isSample && `（テストユーザー・サンプル：${relativeTime(r.createdAt)}）`}
-              </li>
-            ))}
-        </ul>
+            .filter((r, i, all) => all.findIndex((x) => x.body === r.body) === i);
+          return (
+            <>
+              <ul className="mt-2 list-disc pl-6 text-base">
+                {own.slice(0, SHOWN_REPORTS).map((r) => (
+                  <li key={r.id}>
+                    {r.body}
+                    {/* デモ用のサンプルだけ、だれが・いつかを出す（本物の報告は、いままでどおり） */}
+                    {r.isSample && `（テストユーザー・サンプル：${relativeTime(r.createdAt)}）`}
+                  </li>
+                ))}
+              </ul>
+              {own.length > SHOWN_REPORTS && (
+                <p className="mt-1 text-sm">ほか{own.length - SHOWN_REPORTS}件</p>
+              )}
+            </>
+          );
+        })()}
         {reports.some((r) => r.voter) && (
           <p className="mt-1 text-sm">
             ほかの人の報告：{reports.filter((r) => r.voter).length}

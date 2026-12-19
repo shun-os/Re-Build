@@ -13,7 +13,7 @@ export const ITEM_KEYS = [
   "入口",
 ] as const;
 
-const MIN_VOTERS = 3; // これより少ないと「確認中」
+export const MIN_VOTERS = 3; // これより少ないと「確認中」
 const AGREE_RATIO = 0.7; // この割合以上が同じ答えなら「確か」
 const RECENT_VOTERS = 20; // 状況は変わるので、新しい順にこの人数だけ数える
 
