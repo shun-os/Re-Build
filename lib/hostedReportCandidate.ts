@@ -50,19 +50,22 @@ export function validateCandidate(raw: unknown, text: string): ReportItems | nul
   }
 }
 type Config = { enabled: boolean; apiKey?: string; timeoutMs?: number };
+
+// うまくいかなかった理由を、Vercel の Logs に1行だけ残す。
+// キーと報告の文は書かない（ログを見られる人に、秘密や個人の情報が渡らないように）
+function logSkip(reason: string): null {
+  console.warn(`[SafeLink整理] Gemma を使わず簡易ルールにしました：${reason}`);
+  return null;
+}
 export async function requestHostedCandidate(
   text: string,
   config: Config,
   fetcher: typeof fetch = fetch,
 ): Promise<ReportItems | null> {
-  if (
-    !config.enabled ||
-    !config.apiKey ||
-    typeof text !== "string" ||
-    !text.trim() ||
-    text.length > 200
-  )
-    return null;
+  if (!config.enabled) return logSkip("SAFELINK_HOSTED_ENABLED が 1 ではない");
+  if (!config.apiKey) return logSkip("ADAPTION_API_KEY が空");
+  if (typeof text !== "string" || !text.trim() || text.length > 200)
+    return logSkip("報告の文が空か、200文字をこえている");
   try {
     const response = await fetcher(ENDPOINT, {
       method: "POST",
@@ -80,11 +83,17 @@ export async function requestHostedCandidate(
       redirect: "error",
       cache: "no-store",
     });
-    if (!response.ok) return null;
+    if (!response.ok) return logSkip(`API の返事が ${response.status}`);
     const result = await response.json();
-    if (result?.status !== "completed" || result?.model !== HOSTED_MODEL) return null;
-    return validateCandidate(result.output_text, text);
-  } catch {
-    return null;
+    if (result?.status !== "completed")
+      return logSkip(`API の status が ${String(result?.status).slice(0, 40)}`);
+    if (result?.model !== HOSTED_MODEL)
+      return logSkip(`モデル名がちがう（${String(result?.model).slice(0, 60)}）`);
+    const items = validateCandidate(result.output_text, text);
+    if (items === null) return logSkip("答えの形が決まりに合わない");
+    console.info("[SafeLink整理] Gemma で整理しました");
+    return items;
+  } catch (e) {
+    return logSkip(e instanceof Error ? `通信の失敗（${e.name}）` : "通信の失敗");
   }
 }
