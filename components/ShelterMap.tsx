@@ -610,7 +610,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
               </span>
             )}
             <span>
-              <span className="block text-[11px] font-bold text-(--ink-secondary)">
+              <span className="block text-sm font-bold text-(--ink-secondary)">
                 いま歩いている地域
               </span>
               <span className="text-sm font-black">
@@ -743,7 +743,7 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
               <span className="relative flex items-center justify-center">
                 <HomeIcon name={t.id} size={22} />
                 {t.id === "coin" && (
-                  <span className="absolute -top-1.5 -right-3.5 flex min-w-5 items-center justify-center rounded-full bg-[#d99b00] px-1.5 py-0.5 text-[11px] leading-none font-black text-white ring-2 ring-white tabular-nums">
+                  <span className="absolute -top-1.5 -right-3.5 flex min-w-5 items-center justify-center rounded-full bg-[#d99b00] px-1.5 py-0.5 text-xs leading-none font-black text-white ring-2 ring-white tabular-nums">
                     {mintedCount}
                   </span>
                 )}
