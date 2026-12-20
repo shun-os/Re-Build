@@ -14,6 +14,38 @@ assert.equal(validateCandidate('{"トイレ":"不明"}', "トイレ"), null);
 assert.equal(validateCandidate('{"段差":"あり（0段）"}', "段差"), null);
 assert.equal(validateCandidate('{"未知":"値"}', "報告"), null);
 assert.equal(validateCandidate('{"入口":null}', "報告"), null);
+// 文に根拠がない項目だけを外す（答え全体は捨てない）。外したときは、項目名だけをログに出す
+{
+  const logs = [];
+  const original = console.info;
+  console.info = (m) => logs.push(m);
+  try {
+    assert.deepEqual(
+      validateCandidate(
+        '{"バリアフリー":"○","段差":"なし","トイレ":"和式のみ"}',
+        "トイレは和式しかなかった。スロープがあって車いすでも入れた",
+      ),
+      { バリアフリー: "○", トイレ: "和式のみ" },
+    );
+    assert.deepEqual(logs, ["[SafeLink整理] 文にない項目を外しました：段差"]);
+    assert.ok(!logs.join("").includes("スロープ")); // 報告の文はログに書かない
+    logs.length = 0;
+    assert.deepEqual(
+      validateCandidate(
+        '{"バリアフリー":"×","段差":"あり（3段）"}',
+        "入口に階段が3段あって車いすはきつい",
+      ),
+      { バリアフリー: "×", 段差: "あり（3段）" },
+    );
+    assert.deepEqual(logs, []); // 外していないので、ログは出ない
+    // 関係ない項目だけの答えは、全部外れて null（簡易ルールに戻る）
+    assert.equal(validateCandidate('{"ペット":"不可"}', "夜は周りが暗い"), null);
+    // 空の答え {} は、今までどおり {}
+    assert.deepEqual(validateCandidate("{}", "夜は周りが暗い"), {});
+  } finally {
+    console.info = original;
+  }
+}
 let calls = 0;
 const fake = async (url, options) => {
   calls++;

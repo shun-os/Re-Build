@@ -17,6 +17,17 @@ const VALUES: Record<string, readonly string[]> = {
   ペット: ["可", "不可", "不明"],
   夜の明るさ: ["明るい", "暗い"],
 };
+// 「文に書かれていない項目は出さない」（Blueprint）を、コードでも守るための決まり。
+// 項目ごとに、この言葉が文に1つもなければ、その項目を捨てる（Gemma が文にないことを足したとき用）。
+// 入口は、別の決まり（値そのものが文に入っていること）があるので、ここには入れない。
+// 言葉が足りないと、正しい項目まで捨ててしまう。足りない言い方を見つけたら、ここに足す
+export const EVIDENCE_WORDS: Record<string, readonly string[]> = {
+  バリアフリー: ["車いす", "車椅子", "バリアフリー", "スロープ", "エレベーター", "段差", "階段"],
+  段差: ["段", "階段", "段差", "フラット", "平ら"],
+  トイレ: ["トイレ", "便所", "お手洗い"],
+  ペット: ["ペット", "犬", "猫", "動物"],
+  夜の明るさ: ["夜", "暗", "明る", "街灯", "照明"],
+};
 export function validateCandidate(raw: unknown, text: string): ReportItems | null {
   if (typeof raw !== "string" || raw.length > 4096) return null;
   try {
@@ -33,6 +44,7 @@ export function validateCandidate(raw: unknown, text: string): ReportItems | nul
     const tokens = raw.match(/"(?:\\.|[^"\\])*"/g) ?? [];
     if (tokens.length !== entries.length * 2) return null;
     const items: ReportItems = {};
+    const dropped: string[] = []; // 文に根拠がなくて外した項目
     for (const key of KEYS) {
       const v = (value as Record<string, string>)[key];
       if (!Object.prototype.hasOwnProperty.call(value, key)) continue;
@@ -42,8 +54,18 @@ export function validateCandidate(raw: unknown, text: string): ReportItems | nul
           return null;
       } else if (!VALUES[key].includes(v) && !(key === "段差" && /^あり（[1-9][0-9]*段）$/.test(v)))
         return null;
+      // 文に根拠の言葉が1つもない項目だけを外す（答え全体は捨てない）
+      if (key !== "入口" && !EVIDENCE_WORDS[key].some((w) => text.includes(w))) {
+        dropped.push(key);
+        continue;
+      }
       items[key] = v;
     }
+    // ログに書くのは、外した項目の名前だけ（報告の文と API キーは書かない）
+    if (dropped.length > 0)
+      console.info(`[SafeLink整理] 文にない項目を外しました：${dropped.join("、")}`);
+    // 答えがあったのに全部外れたら、使えない答えとして、簡易ルールに戻す
+    if (entries.length > 0 && Object.keys(items).length === 0) return null;
     return items;
   } catch {
     return null;
