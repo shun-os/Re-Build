@@ -20,6 +20,7 @@ import { CoinSheet, NearSheet, SettingsSheet } from "./HomeSheets";
 import OfflineNotice from "./OfflineNotice";
 import SpotSheet from "./SpotSheet";
 import TitleScreen from "./TitleScreen";
+import { CoinIcon } from "./ui";
 import WalkSheet from "./WalkSheet";
 import { checkinStatus } from "@/lib/checkin";
 import { rankShelters, type Condition } from "@/lib/emergency";
@@ -121,6 +122,82 @@ function loadStarted(): boolean {
 }
 
 type Tab = "walk" | "coin" | "near" | "settings";
+type HomeIconName = Tab | "shield" | "locate" | "pin";
+
+// ホーム画面のボタン・下の4タブで使うシンプルなSVGアイコン
+function HomeIcon({ name, size = 20 }: { name: HomeIconName; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      {name === "walk" && (
+        <>
+          <circle cx="13" cy="4.5" r="2" />
+          <path d="M10 21l2-6 3 2v4M8 14l2-5 4 1 2 3M6 21l3-6" />
+        </>
+      )}
+      {name === "coin" && (
+        <>
+          <circle cx="12" cy="12" r="9" />
+          <circle cx="12" cy="12" r="5.5" strokeDasharray="3 2.5" />
+          <path d="M12 9v6M9.5 12h5" />
+        </>
+      )}
+      {name === "near" && (
+        <>
+          <line x1="8" y1="6" x2="20" y2="6" />
+          <line x1="8" y1="12" x2="20" y2="12" />
+          <line x1="8" y1="18" x2="20" y2="18" />
+          <circle cx="4" cy="6" r="1.2" />
+          <circle cx="4" cy="12" r="1.2" />
+          <circle cx="4" cy="18" r="1.2" />
+        </>
+      )}
+      {name === "settings" && (
+        <>
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <circle cx="9" cy="6" r="2" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <circle cx="15" cy="12" r="2" />
+          <line x1="4" y1="18" x2="20" y2="18" />
+          <circle cx="10" cy="18" r="2" />
+        </>
+      )}
+      {name === "shield" && (
+        <>
+          <path d="M12 2l7 3v6c0 5-3.2 9.4-7 11-3.8-1.6-7-6-7-11V5l7-3z" />
+          <path d="M9 12l2 2 4-4" />
+        </>
+      )}
+      {name === "locate" && (
+        <>
+          <circle cx="12" cy="12" r="3" />
+          <circle cx="12" cy="12" r="7" />
+          <line x1="12" y1="2" x2="12" y2="5" />
+          <line x1="12" y1="19" x2="12" y2="22" />
+          <line x1="2" y1="12" x2="5" y2="12" />
+          <line x1="19" y1="12" x2="22" y2="12" />
+        </>
+      )}
+      {name === "pin" && (
+        <>
+          <path d="M12 21s-6-5.2-6-10a6 6 0 1 1 12 0c0 4.8-6 10-6 10z" />
+          <circle cx="12" cy="11" r="2.2" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 const TABS: { id: Tab; label: string }[] = [
   { id: "walk", label: "まち歩き" },
   { id: "coin", label: "コイン帳" },
@@ -470,7 +547,8 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
     onSelect: select,
     onClose: () => setTab(null),
   };
-  const floating = "rounded-full bg-white/95 shadow-[0_10px_30px_rgba(15,31,23,0.16)]";
+  const floating =
+    "rounded-full border border-white/90 bg-white/95 shadow-[0_10px_30px_rgba(15,31,23,0.16)] backdrop-blur-md";
 
   return (
     <div className="peace fixed inset-0 overflow-hidden bg-(--surface-base)">
@@ -522,14 +600,27 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
 
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 space-y-2 p-3 [&>*>*]:pointer-events-auto">
         <div className="flex items-start justify-between gap-2">
-          <p className={`${floating} px-4 py-2 leading-tight`}>
-            <span className="block text-xs font-bold text-(--ink-secondary)">
-              いま歩いている地域
-            </span>
-            <span className="text-base font-black">
-              {nearestOne && distanceMeters(position!, nearestOne) < 1500 ? hereName : "新宿区周辺"}
+          {/* 左上：いま歩いている地域（ボタンではなく表示札と分かる角丸カード） */}
+          <p className="inline-flex items-center gap-2 rounded-2xl border border-(--border-subtle) bg-white/90 py-1.5 pr-3.5 pl-2 leading-tight shadow-[0_4px_14px_rgba(15,31,23,0.1)] backdrop-blur-md">
+            {hereRegion ? (
+              <CoinIcon region={hereRegion.id} minted size={32} />
+            ) : (
+              <span aria-hidden="true" className="pl-1 text-(--ink-secondary)">
+                <HomeIcon name="pin" size={18} />
+              </span>
+            )}
+            <span>
+              <span className="block text-[11px] font-bold text-(--ink-secondary)">
+                いま歩いている地域
+              </span>
+              <span className="text-sm font-black">
+                {nearestOne && distanceMeters(position!, nearestOne) < 1500
+                  ? hereName
+                  : "新宿区周辺"}
+              </span>
             </span>
           </p>
+          {/* 右上：災害ナビボタン（画面内で唯一のアンバー色で緊急時にすぐ見つけられる） */}
           <button
             type="button"
             onClick={() => {
@@ -537,14 +628,16 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
               setSelectedId(null);
               setTab(null);
             }}
-            className="min-h-12 shrink-0 rounded-full border-2 border-[#e4c992] bg-[#fffbf2] px-4 text-base font-black text-[#854d0e] shadow-lg"
+            className="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#d99b00] bg-[#fff8e1]/95 px-4 text-base font-black text-[#78350f] shadow-[0_6px_18px_rgba(180,83,9,0.18)] backdrop-blur-md transition active:scale-[0.97]"
           >
+            <HomeIcon name="shield" size={18} />
             災害ナビ
           </button>
         </div>
         <div>
+          {/* 地図の補助フィルター：軽めの半透明・コンパクトにして地図を広く見せる */}
           <div
-            className={`${floating} inline-flex gap-1 p-1`}
+            className="inline-flex gap-0.5 rounded-full border border-white/80 bg-white/85 p-1 shadow-[0_4px_14px_rgba(15,31,23,0.1)] backdrop-blur-md"
             role="group"
             aria-label="表示する避難所"
           >
@@ -554,7 +647,11 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
                 type="button"
                 aria-pressed={filter === f.id}
                 onClick={() => setFilter(f.id)}
-                className={`min-h-11 rounded-full px-4 text-base font-bold ${filter === f.id ? "bg-(--brand-primary) text-white" : ""}`}
+                className={`min-h-9 rounded-full px-3 text-sm transition ${
+                  filter === f.id
+                    ? "bg-(--brand-primary) font-black text-white shadow-xs"
+                    : "font-bold text-(--ink-secondary)"
+                }`}
               >
                 {f.label}
               </button>
@@ -592,43 +689,69 @@ export default function ShelterMap({ shelters }: { shelters: Shelter[] }) {
         </div>
       </div>
 
+      {/* 右下：現在地ボタン（コンパクト＋緑の照準アイコンで地図の邪魔をしにくく） */}
       <button
         type="button"
         onClick={locate}
         disabled={loading}
-        className={`${floating} absolute right-3 bottom-28 z-10 min-h-14 px-4 text-base font-black disabled:opacity-50`}
+        className="absolute right-3 bottom-28 z-10 inline-flex min-h-12 items-center gap-1.5 rounded-full border border-(--border-subtle) bg-white/95 px-3.5 text-sm font-black text-(--ink-primary) shadow-[0_6px_18px_rgba(15,31,23,0.14)] backdrop-blur-md transition active:scale-[0.97] disabled:opacity-50"
       >
-        {loading ? "さがしています…" : "◎ 現在地"}
+        <span className="text-(--brand-primary-depth)">
+          <HomeIcon name="locate" size={18} />
+        </span>
+        {loading ? "さがしています…" : "現在地"}
       </button>
+      {/* デモ用の仮の現在地ボタン：現在地ボタンと同じ白にそろえ、主張を抑える */}
       {!position && (
         <button
           type="button"
           onClick={pickShinjukuStation}
-          className={`${floating} absolute right-3 bottom-44 z-10 min-h-14 px-4 text-base font-black`}
+          className="absolute right-3 bottom-42 z-10 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-(--border-subtle) bg-white/95 px-3.5 text-sm font-black text-(--ink-primary) shadow-[0_6px_18px_rgba(15,31,23,0.14)] backdrop-blur-md transition active:scale-[0.97]"
         >
+          <span className="text-(--ink-secondary)">
+            <HomeIcon name="pin" size={16} />
+          </span>
           仮の現在地（新宿駅）
         </button>
       )}
 
-      <nav className="absolute inset-x-3 bottom-6 z-20 mx-auto grid max-w-md grid-cols-4 gap-1 rounded-3xl bg-white/95 p-1.5 shadow-[0_14px_36px_rgba(15,31,23,0.2)]">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => {
-              setSelectedId(null);
-              setTab(t.id);
-            }}
-            className={`min-h-14 rounded-2xl text-sm font-black whitespace-nowrap ${tab === t.id ? "bg-(--brand-soft) text-(--brand-primary-depth)" : ""}`}
-          >
-            {t.label}
-            {t.id === "coin" && (
-              <span className="ml-1 rounded-full bg-[#d99b00] px-1.5 text-white">
-                {mintedCount}
+      {/* 下部4タブ：白土台＋線アイコン（丸背景なし）、選択中のみ上端に緑バーとブランド色 */}
+      <nav
+        aria-label="メニュー"
+        className="absolute inset-x-3 bottom-6 z-20 mx-auto grid max-w-md grid-cols-4 rounded-2xl border border-black/5 bg-white px-2 shadow-[0_8px_28px_rgba(15,31,23,0.16)]"
+      >
+        {TABS.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                setSelectedId(null);
+                setTab(t.id);
+              }}
+              className={`relative flex min-h-15 flex-col items-center justify-center gap-1 px-1 pt-2 pb-1.5 text-xs whitespace-nowrap transition active:scale-[0.97] ${
+                active ? "font-black text-(--brand-primary)" : "font-bold text-(--ink-secondary)"
+              }`}
+            >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 left-1/2 h-[3px] w-7 -translate-x-1/2 rounded-b-full bg-(--brand-primary)"
+                />
+              )}
+              <span className="relative flex items-center justify-center">
+                <HomeIcon name={t.id} size={22} />
+                {t.id === "coin" && (
+                  <span className="absolute -top-1.5 -right-3.5 flex min-w-5 items-center justify-center rounded-full bg-[#d99b00] px-1.5 py-0.5 text-[11px] leading-none font-black text-white ring-2 ring-white tabular-nums">
+                    {mintedCount}
+                  </span>
+                )}
               </span>
-            )}
-          </button>
-        ))}
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
       </nav>
 
       {tab === "near" && <NearSheet {...common} />}
