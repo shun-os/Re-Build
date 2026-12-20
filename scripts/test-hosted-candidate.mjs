@@ -38,6 +38,11 @@ assert.equal(validateCandidate('{"入口":null}', "報告"), null);
       { バリアフリー: "×", 段差: "あり（3段）" },
     );
     assert.deepEqual(logs, []); // 外していないので、ログは出ない
+    // 「トイレ」という言葉がなくても、「和式」が書いてあれば、トイレ：和式のみ は残る
+    assert.deepEqual(validateCandidate('{"トイレ":"和式のみ"}', "和式しかなかった"), {
+      トイレ: "和式のみ",
+    });
+    assert.deepEqual(logs, []);
     // 関係ない項目だけの答えは、全部外れて null（簡易ルールに戻る）
     assert.equal(validateCandidate('{"ペット":"不可"}', "夜は周りが暗い"), null);
     // 空の答え {} は、今までどおり {}
