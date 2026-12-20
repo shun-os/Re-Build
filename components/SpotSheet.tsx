@@ -139,7 +139,7 @@ export default function SpotSheet(props: Props) {
           >
             歩いて近づく（デモ）
           </button>
-          <p className="text-center text-xs font-bold text-(--ink-secondary)">
+          <p className="text-center text-sm font-bold text-(--ink-secondary)">
             移動中は画面を見なくてOK。着いたら開いてください。
           </p>
         </div>
@@ -159,7 +159,7 @@ export default function SpotSheet(props: Props) {
             <label htmlFor="report-body" className="text-base font-black">
               気づいたことを一言報告
             </label>
-            <span className="text-xs font-bold text-(--ink-secondary) tabular-nums">
+            <span className="text-sm font-bold text-(--ink-secondary) tabular-nums">
               {body.length} / {MAX_LENGTH}文字
             </span>
           </div>
@@ -206,10 +206,9 @@ export default function SpotSheet(props: Props) {
           <p id="report-note" className="text-sm font-bold text-(--ink-primary)">
             名前や電話番号など、個人の情報は書かないでください。
           </p>
-          <p className="text-xs text-(--ink-secondary)">
+          <p className="text-sm text-(--ink-secondary)">
             整理のために、報告の文を外部のAIサービス（Adaption）に送ることがあります。
           </p>
-          {/* いまは簡易ルールで整理する。AIにつなぐまで「AI」とは書かない */}
           <button type="submit" className={primaryButton} disabled={!body.trim()}>
             項目に整理する
           </button>
@@ -230,7 +229,7 @@ export default function SpotSheet(props: Props) {
             <p className="text-sm text-(--ink-secondary)">項目は見つかりませんでした。</p>
           ) : (
             <div className="space-y-1.5">
-              <p className="text-xs font-bold text-(--brand-primary-depth)">
+              <p className="text-sm font-bold text-(--brand-primary-depth)">
                 整理しました（{PARSER_NAME[todayReport.parser] ?? "AI"}）
               </p>
               <ul className="flex flex-wrap gap-1.5">
@@ -255,7 +254,7 @@ export default function SpotSheet(props: Props) {
               {SHARE_LABEL[todayReport.shareStatus]}
             </p>
           )}
-          <p className="text-xs text-(--ink-secondary)">
+          <p className="text-sm text-(--ink-secondary)">
             この避難所には、明日また報告できます（1日1回）。
           </p>
         </div>
@@ -323,12 +322,12 @@ export default function SpotSheet(props: Props) {
           );
         })()}
         {reports.some((r) => r.voter) && (
-          <p className="mt-2 text-xs text-(--ink-secondary)">
+          <p className="mt-2 text-sm text-(--ink-secondary)">
             ほかの人の報告：{reports.filter((r) => r.voter).length}
             件（文は表示せず、上の項目にまとめています）
           </p>
         )}
-        <p className="mt-3 rounded-2xl border border-(--border-subtle) bg-(--surface-base) p-3 text-xs leading-relaxed text-(--ink-secondary)">
+        <p className="mt-3 rounded-2xl border border-(--border-subtle) bg-(--surface-base) p-3 text-sm leading-relaxed text-(--ink-secondary)">
           {props.sharing
             ? "コインはこの端末の中にだけ保存します。報告の文と整理した項目は、みんなと共有します（1つの避難所に1日1回）。整理のために、報告の文を外部のAIサービス（Adaption）に送ることがあります。位置情報は送りません。"
             : "チェックと報告は、この端末の中にだけ保存します（デモ）。整理のために、報告の文だけをサーバーに送ります（外部のAIサービス（Adaption）に送ることがあります）。位置情報は送りません。"}

@@ -140,7 +140,7 @@ export default function EmergencyView(props: Props) {
           ‹ マップへ戻る
         </button>
         {saved && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#173c32] px-3 py-1.5 text-xs font-black text-[#6ee7b7]">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#173c32] px-3 py-1.5 text-sm font-black text-[#6ee7b7]">
             <NavIcon name="offline" size={14} />
             オフライン保存済
           </span>
@@ -152,7 +152,7 @@ export default function EmergencyView(props: Props) {
         role="alert"
         className="mx-3 mb-2 flex items-start gap-2.5 rounded-xl border border-(--border-subtle) border-l-4 border-l-(--brand-primary) bg-(--surface-card) px-3 py-2.5"
       >
-        <span className="mt-0.5 shrink-0 rounded-md bg-(--brand-primary) px-2 py-0.5 text-xs font-black text-(--brand-on-primary)">
+        <span className="mt-0.5 shrink-0 rounded-md bg-(--brand-primary) px-2 py-0.5 text-sm font-black text-(--brand-on-primary)">
           デモ・{fire ? "大規模な火事" : "地震"}
         </span>
         <p className="text-sm leading-snug font-bold text-(--ink-primary)">
@@ -165,7 +165,7 @@ export default function EmergencyView(props: Props) {
           {/* 操作エリア（条件と浸水想定をひとつの落ち着いたまとまりに） */}
           <div className="space-y-3 rounded-2xl border border-(--border-subtle)/70 bg-(--surface-card)/50 p-3">
             <section>
-              <h2 className="text-xs font-bold text-(--ink-secondary)">
+              <h2 className="text-sm font-bold text-(--ink-secondary)">
                 災害の種類（1タップ切替）
               </h2>
               <div className="mt-1.5 grid grid-cols-2 gap-2">
@@ -184,7 +184,7 @@ export default function EmergencyView(props: Props) {
             </section>
 
             <section>
-              <h2 className="text-xs font-bold text-(--ink-secondary)">いっしょに避難する人</h2>
+              <h2 className="text-sm font-bold text-(--ink-secondary)">いっしょに避難する人</h2>
               <div className="mt-1.5 flex flex-wrap gap-2">
                 {PEOPLE.map((c) => {
                   const on = conditions.includes(c);
@@ -215,7 +215,7 @@ export default function EmergencyView(props: Props) {
                 {showFlood ? "浸水の想定を表示中" : "浸水の想定を表示"}
               </button>
               {showFlood && (
-                <div className="mt-2 space-y-2 rounded-xl border border-(--border-subtle) bg-(--surface-base) p-3 text-xs leading-relaxed text-(--ink-secondary)">
+                <div className="mt-2 space-y-2 rounded-xl border border-(--border-subtle) bg-(--surface-base) p-3 text-base leading-relaxed text-(--ink-secondary)">
                   <p className="font-bold text-(--ink-primary)">
                     洪水の「想定」です。今の浸水の状況ではありません。色がない場所も、安全とは限りません。
                   </p>
@@ -271,7 +271,7 @@ export default function EmergencyView(props: Props) {
                       >
                         第{i + 1}候補
                       </span>
-                      <span className="text-xs font-bold text-(--ink-secondary)">
+                      <span className="text-sm font-bold text-(--ink-secondary)">
                         {KIND_STYLE[c.shelter.kind].label}
                       </span>
                     </div>
@@ -289,7 +289,7 @@ export default function EmergencyView(props: Props) {
                   </p>
 
                   {/* 選んだ理由：順位UP（▲緑）・順位DOWN（▼注意色）が一目で分かる枠 */}
-                  <ul className="mt-2.5 space-y-1 rounded-xl bg-(--surface-card)/80 p-2.5 text-sm leading-snug">
+                  <ul className="mt-2.5 space-y-1 rounded-xl bg-(--surface-card)/80 p-2.5 text-base leading-snug">
                     {c.reasons.map((r) => {
                       const s = reasonStyle(r);
                       return (
@@ -330,7 +330,7 @@ export default function EmergencyView(props: Props) {
           )}
 
           {/* 注記とデモ用ボタン：静かなフッター枠にまとめて主役（候補カード）の邪魔をしない */}
-          <div className="space-y-2 rounded-2xl border border-(--border-subtle)/60 bg-(--surface-card)/50 p-3 text-xs leading-relaxed text-(--ink-secondary)">
+          <div className="space-y-2 rounded-2xl border border-(--border-subtle)/60 bg-(--surface-card)/50 p-3 text-base leading-relaxed text-(--ink-secondary)">
             <p>距離はまっすぐ測った長さです。点線は方角の目安で、道順ではありません。</p>
             <p>Googleマップの道順には通信が必要です。道の安全は、周りを見て確かめてください。</p>
             <p>混雑・報告は、デモ用のサンプルです。</p>
